@@ -40,6 +40,7 @@ ok(resolved.planReviewVolume === 1, 'default planReviewVolume=1')
 ok(resolved.goalBlockedVolume === 1, 'default goalBlockedVolume=1')
 ok(resolved.failureVolume === 1, 'default failureVolume=1')
 ok(resolved.ignoreSubagent === false, 'default ignoreSubagent=false')
+ok(resolved.masterVolume === 1, 'default masterVolume=1 (existing configs keep their loudness)')
 ok(resolved.subagentCompletionSound === 'none', 'default subagentCompletionSound=none')
 ok(resolved.subagentStoppedSound === 'none', 'default subagentStoppedSound=none')
 ok(resolved.subagentStoppedVolume === 1, 'default subagentStoppedVolume=1')
@@ -64,6 +65,7 @@ const full = registered.schema({
   approvalVolume: 0.3,
   failureVolume: 0.5,
   ignoreSubagent: true,
+  masterVolume: 0.6,
   subagentCompletionSound: 'bell',
   subagentFailureVolume: 0.25,
   stoppedSound: 'success',
@@ -76,6 +78,7 @@ ok(full.completionSound === 'data:audio/mp3;base64,AAAA', 'custom data URL prese
 ok(full.failureSound === 'none', 'none preserved')
 ok(full.approvalVolume === 0.3 && full.failureVolume === 0.5, 'per-event volumes preserved')
 ok(full.ignoreSubagent === true, 'ignoreSubagent preserved')
+ok(full.masterVolume === 0.6, 'masterVolume preserved')
 ok(full.subagentCompletionSound === 'bell', 'subagentCompletionSound preserved')
 ok(full.subagentFailureVolume === 0.25, 'subagentFailureVolume preserved')
 ok(full.stoppedSound === 'success' && full.subagentStoppedSound === 'complete', 'stopped sounds preserved')
@@ -88,6 +91,9 @@ for (const bad of [
   { approvalVolume: -0.1 },
   { completionSound: 42 },
   { ignoreSubagent: 'yes' },
+  { masterVolume: 1.5 },
+  { masterVolume: -0.1 },
+  { masterVolume: 'loud' },
   { subagentCompletionVolume: 1.5 },
   { subagentApprovalSound: 42 },
   { stoppedVolume: 2 },

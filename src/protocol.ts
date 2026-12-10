@@ -5,6 +5,8 @@ export interface NotifySoundConfig {
   quietCurrent: boolean
   /** 忽略全部子代理（subagent）事件 */
   ignoreSubagent: boolean
+  /** 全局音量 0..1（默认 1）：与每类事件音量相乘，主 agent、子代理两个通道与试听统一生效 */
+  masterVolume: number
   /** 完成铃声（会话回合结束 / 后台任务完成） */
   completionSound: string
   /** 正常结束但队列里还有人类消息时的声音（主 agent 专属，默认 ding） */

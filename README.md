@@ -24,7 +24,7 @@ In Desktop, select this directory in the application's plugin manager; the appli
 
 ## Use
 
-Open Settings → Sound Notification. Choose a sound and volume for each event. The main panel has eight event rows; the subagent panel has seven and an ignore-all switch. Stop sounds default to mute. Ordinary forks use the main channel; only explicit subagent sessions use the subagent channel.
+Open Settings → Sound Notification. Choose a sound and volume for each event. The master volume slider at the top of the panel scales every sound — both channels and previews — on top of the per-event volumes; 0% silences all of them. The main panel has eight event rows; the subagent panel has seven and an ignore-all switch. Stop sounds default to mute. Ordinary forks use the main channel; only explicit subagent sessions use the subagent channel.
 
 Audio files live in IndexedDB and settings in localStorage. Browser autoplay restrictions may prevent playback; choosing a sound previews it. Import/export settings to transfer custom audio and preferences.
 

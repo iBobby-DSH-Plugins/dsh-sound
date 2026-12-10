@@ -922,6 +922,65 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   ok(env.gains.indexOf(0.3) >= 0, 'questionVolume 1 keeps the ding gain at 0.3')
 }
 {
+  // master volume: one control scales both channels on top of each event volume
+  const env = makeEnv({ masterVolume: 0.5, completionVolume: 0.25 })
+  env.exportsObj.apply(env.ctx)
+  env.setRunning('s1', true)
+  env.setRunning('s1', false)
+  ok(env.gains.length > 0 && env.gains[0] === 0.22 * 0.125, 'masterVolume multiplies the event volume (chime gain scaled by 0.25 x 0.5)')
+  env.pending('s1', 'question', 'q1')
+  ok(env.gains.indexOf(0.3 * 0.5) >= 0, 'masterVolume scales attention events as well (questionVolume 1 x 0.5)')
+}
+{
+  // a missing or invalid master volume resolves to 1: existing configs sound the same
+  for (const seeded of [undefined, {}, { masterVolume: 'loud' }, { masterVolume: 2 }, { masterVolume: -1 }]) {
+    const env = makeEnv(seeded)
+    env.exportsObj.apply(env.ctx)
+    env.setRunning('s1', true)
+    env.setRunning('s1', false)
+    ok(env.gains[0] === 0.22, 'masterVolume ' + (seeded ? String(seeded.masterVolume) : 'absent') + ' resolves to 1 (unchanged chime gain)')
+  }
+}
+{
+  const env = makeEnv({ masterVolume: 0.5, subagentCompletionSound: 'success' })
+  env.setList([env.row({ id: 's1', origin: 'subagent' })])
+  env.exportsObj.apply(env.ctx)
+  env.setRunning('s1', true)
+  env.setRunning('s1', false)
+  ok(env.gains.length > 0 && env.gains[0] === 0.2 * 0.5, 'masterVolume scales the subagent channel as well')
+}
+{
+  // previews use the effective volume: what you hear is what the event will play
+  const env = makeEnv({ masterVolume: 0.5 })
+  env.exportsObj.apply(env.ctx)
+  env.renderUI()
+  env.created.find((n) => n.type === 'input' && n.props.type === 'radio' && n.props.name === 'dsh-sound-completion' && n.props.value === 'bell').props.onClick()
+  ok(env.gains.length > 0 && env.gains[0] === 0.26 * 0.5, 'clicking a sound option previews it at the master volume')
+}
+{
+  // master volume 0 is a clean mute: nothing is scheduled at all, because a gain
+  // envelope cannot ramp exponentially to 0 (RangeError in real browsers)
+  const env = makeEnv({ masterVolume: 0, completionSound: 'data:audio/mp3;base64,AAAA' })
+  env.exportsObj.apply(env.ctx)
+  env.setRunning('s1', true)
+  env.setRunning('s1', false)
+  env.pending('s1', 'question', 'q1')
+  env.emitRemote('api-session/error', 's1', 'boom')
+  ok(env.getOscCount() === 0, 'masterVolume 0 mutes synthesized sounds without scheduling any oscillator')
+  ok(env.xhrUrls.length === 0 && env.bufferPlays.length === 0, 'masterVolume 0 skips the custom-audio decode path too')
+  env.renderUI()
+  env.created.find((n) => n.type === 'input' && n.props.type === 'radio' && n.props.name === 'dsh-sound-approval' && n.props.value === 'ding').props.onClick()
+  ok(env.getOscCount() === 0, 'masterVolume 0 silences previews as well')
+}
+{
+  // an event volume of 0 gets the same treatment instead of ramping to 0
+  const env = makeEnv({ completionVolume: 0 })
+  env.exportsObj.apply(env.ctx)
+  env.setRunning('s1', true)
+  env.setRunning('s1', false)
+  ok(env.getOscCount() === 0, 'an event volume of 0 schedules nothing')
+}
+{
   // data URL completion via Web Audio decode
   const env = makeEnv({ completionSound: 'data:audio/mp3;base64,AAAA' })
   env.exportsObj.apply(env.ctx)
@@ -975,7 +1034,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   env.setRunning('s1', true)
   env.setRunning('s1', false)
   ok(env.freqs[0] === FREQ.bell, 'legacy defaultSound migrates to completionSound (bell)')
-  ok(env.gains[0] === 0.26, 'legacy global volume stays ignored')
+  ok(env.gains[0] === 0.26, 'legacy global volume stays ignored (the master volume is a new key, not the 0.2.0 volume)')
 }
 {
   // legacy voice values degrade to the kind default
@@ -1086,8 +1145,8 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   ok(radios[14].props.value === 'ding' && radios[19].props.value === 'none', 'stopped row lists the same options')
   ok(radios[7].props.checked === true && radios[7].props.value === 'ding', 'queued defaults to ding, distinct from the completion chime')
 
-  const ranges = env.created.filter((n) => n.type === 'input' && n.props.type === 'range')
-  ok(ranges.length === 8, 'renders eight independent volume sliders')
+  const ranges = env.created.filter((n) => n.type === 'input' && n.props.type === 'range' && n.props['aria-label'] !== '全局音量')
+  ok(ranges.length === 8, 'renders eight independent event volume sliders')
   ok(ranges.every((r) => r.props.min === 0 && r.props.max === 100), 'volume sliders range 0-100')
   ok(ranges.every((r) => r.props.step === 1), 'volume sliders use 1% steps')
 
@@ -1109,6 +1168,61 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   const beforeNone = env.getOscCount()
   radios.find((r) => r.props.name === 'dsh-sound-completion' && r.props.value === 'none').props.onClick()
   ok(env.getOscCount() === beforeNone, 'clicking 静音 plays nothing')
+}
+
+// =====================================================================================
+// 10b. settings UI — master volume at the top of the panel
+// =====================================================================================
+{
+  const env = makeEnv({ masterVolume: 0.35 })
+  env.exportsObj.apply(env.ctx)
+  env.renderUI()
+  const isMaster = (n) => n.type === 'input' && n.props.type === 'range' && n.props['aria-label'] === '全局音量'
+  const master = env.created.find(isMaster)
+  ok(!!master, 'renders the 全局音量 slider')
+  ok(master.props.min === 0 && master.props.max === 100 && master.props.step === 1 && master.props.value === 35,
+    'master slider is a 0-100 range showing the stored value (35%)')
+  const masterIndex = env.created.indexOf(master)
+  const switchIndex = env.created.findIndex((n) => n.type === 'button' && n.props.role === 'switch')
+  const firstTab = env.created.findIndex((n) => n.type === 'button' && n.props.role === 'tab')
+  ok(masterIndex > switchIndex && masterIndex < firstTab, 'master slider sits below the master switch and above the 主 Agent / 子代理 tabs')
+  const masterRow = env.created.find((n) => n.type === 'div' && n.props.className === 'dns-notify-row'
+    && n.children[0] && n.children[0].type === 'span' && n.children[0].children[0] === '全局音量')
+  const title = masterRow.children[0]
+  const controls = masterRow.children[1]
+  ok(title.props.className === 'dns-notify-title', 'master row is labelled 全局音量 in the same title style as the event rows')
+  const readout = controls.children[1]
+  ok(controls.props.className === 'dns-notify-controls' && controls.children[0] === master
+    && readout.type === 'span' && readout.props.className === 'dns-notify-pct' && readout.children[0] === '35%',
+    'master row shows the percentage readout')
+  ok(master.props.disabled === false, 'master slider is operable while sounds are enabled')
+
+  master.props.onChange({ target: { value: '60' } })
+  const stored = JSON.parse(env.storage.get('dsh-sound:config'))
+  ok(stored.masterVolume === 0.6, 'moving the master slider persists masterVolume')
+  ok(stored.enabled === true && stored.completionSound === 'chime' && stored.completionVolume === 1,
+    'changing the master volume leaves the event settings untouched')
+  env.renderUI()
+  ok(env.created.find(isMaster).props.value === 60, 'the panel re-renders with the master slider at the new value')
+
+  // the slider lives outside the tab content, so it stays put on the subagent tab
+  env.created.find((n) => n.type === 'button' && n.props.role === 'tab' && n.children[0] === '子代理').props.onClick()
+  env.rerenderUI()
+  ok(env.created.some(isMaster), 'master slider stays visible on the subagent tab')
+}
+{
+  // disabled plugin: the master row is dimmed and the slider is not operable
+  const env = makeEnv({ enabled: false })
+  env.exportsObj.apply(env.ctx)
+  env.renderUI()
+  const master = env.created.find((n) => n.type === 'input' && n.props.type === 'range' && n.props['aria-label'] === '全局音量')
+  ok(master.props.disabled === true, 'master slider is disabled while sounds are disabled')
+  ok(env.created.some((n) => n.type === 'div' && n.props.className === 'dns-notify-row is-disabled'),
+    'master row uses the same disabled styling as the event rows')
+  env.created.find((n) => n.type === 'button' && n.props.role === 'switch').props.onClick()
+  env.renderUI()
+  ok(env.created.some((n) => n.type === 'input' && n.props.type === 'range' && n.props['aria-label'] === '全局音量' && n.props.disabled === false),
+    'turning sounds back on re-enables the master slider')
 }
 
 // =====================================================================================
@@ -1159,7 +1273,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
     'event.queued', 'event.stopped', 'event.approval', 'event.question', 'event.planReview', 'event.goalBlocked', 'event.failure',
     'file.embeddedAudio', 'file.noneSelected', 'file.replace', 'file.choose', 'file.clickToPlay',
     'status.configUnavailable', 'section.title', 'tab.mainAgent', 'tab.subagents', 'subagent.ignoreEvents',
-    'transfer.title', 'transfer.export', 'transfer.import', 'control.volume', 'control.play',
+    'transfer.title', 'transfer.export', 'transfer.import', 'control.volume', 'control.masterVolume', 'control.play',
   ]
   ok(env.languages.get('pt-BR').label === 'Português (Brasil)', 'pt-BR language is registered')
   ok(env.languages.get('es').label === 'Español', 'Spanish language is registered')
@@ -1171,6 +1285,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   env.setLocale('en')
   env.renderUI()
   ok(env.created.some((n) => n.type === 'span' && n.children[0] === 'Stopped'), 'en shows the new Stopped event label')
+  ok(env.created.some((n) => n.type === 'span' && n.children[0] === 'Master volume'), 'en labels the master volume row')
   env.setLocale('zh')
   env.renderUI()
   ok(env.created.some((n) => n.type === 'span' && n.children[0] === '用户停止'), 'zh 用户停止 event label rendered')

@@ -9,6 +9,7 @@
  *   enabled: boolean              // 总开关
  *   quietCurrent: boolean         // 当前正在查看的会话完成时不响铃
  *   ignoreSubagent: boolean       // 忽略全部子代理（subagent）事件
+ *   masterVolume: number          // 全局音量 0..1，与每类事件音量相乘（默认 1）
  *   completionSound: string       // 完成铃声（回合结束）
  *   queuedSound: string           // 正常结束但队列里还有人类消息（默认 ding，主 agent 专属）
  *   stoppedSound: string          // 用户主动停止（默认 none，可单独配置）

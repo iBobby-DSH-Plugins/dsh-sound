@@ -113,7 +113,7 @@ var CSS = [
   '.dns-notify-event{display:flex;flex-direction:column;gap:8px;padding:16px 0;',
   'border-bottom:1px solid var(--dsw-alias-border-l2,#e5e5e5);}',
   '.dns-notify-event>.dns-notify-row{padding:0;border-bottom:none;}',
-  '.dns-notify-events.is-disabled{opacity:0.4;pointer-events:none;}',
+  '.dns-notify-events.is-disabled,.dns-notify-row.is-disabled{opacity:0.4;pointer-events:none;}',
   '.dns-notify-tabs{display:flex;gap:4px;padding:12px 0 0;',
   'border-bottom:1px solid var(--dsw-alias-border-l2,#e5e5e5);}',
   '.dns-notify-tab{font:inherit;font-size:13px;line-height:20px;cursor:pointer;padding:6px 12px;',
@@ -271,6 +271,7 @@ var CONFIG_DEFAULTS = {
   enabled: true,
   quietCurrent: false,
   ignoreSubagent: false,
+  masterVolume: 1,
 } as NotifySoundConfig
 
 EVENT_TABLE.forEach(function (spec) {
@@ -430,6 +431,7 @@ function sanitize(raw: unknown): SoundConfig {
   out.enabled = CONFIG_DEFAULTS.enabled
   out.quietCurrent = CONFIG_DEFAULTS.quietCurrent
   out.ignoreSubagent = CONFIG_DEFAULTS.ignoreSubagent
+  out.masterVolume = CONFIG_DEFAULTS.masterVolume
   var fields = SOUND_FIELDS
   var vols = VOL_FIELDS
   var subFields = SUBAGENT_SOUND_FIELDS
@@ -448,6 +450,12 @@ function sanitize(raw: unknown): SoundConfig {
       out.quietCurrent = value.quietCurrent
     if (typeof value.ignoreSubagent === 'boolean')
       out.ignoreSubagent = value.ignoreSubagent
+    if (
+      typeof value.masterVolume === 'number' &&
+      (value.masterVolume as number) >= 0 &&
+      (value.masterVolume as number) <= 1
+    )
+      out.masterVolume = value.masterVolume as number
     // 旧版字段迁移：defaultSound → completionSound；voice/voice:* 值降级为该类默认音
     var completionValue =
       value.completionSound !== undefined
@@ -501,7 +509,8 @@ function sanitize(raw: unknown): SoundConfig {
       if (isFileSound(out[subFields[f]]))
         out.localFiles[SUBAGENT_FIELD_KIND[subFields[f]]] = out[subFields[f]]
     }
-    // 旧版 workspaces / debounceMs / volume / voice* / attention* 等字段一律忽略
+    // 旧版 workspaces / debounceMs / volume / voice* / attention* 等字段一律忽略。
+    // 全局音量使用新键 masterVolume：0.2.0 遗留的 volume 值不会被重新当成全局音量生效
   }
   return out
 }
@@ -1072,6 +1081,7 @@ function pruneLastPlayed() {
  *   'none'          静音
  *   其余为内置合成音。
  * sourceKey 用于同一来源的去抖；未提供时（试听）不限制。
+ * vol 是该事件的音量；实际响度还要乘上全局音量（masterVolume）。
  */
 function playSound(
   key: string | undefined,
@@ -1080,7 +1090,10 @@ function playSound(
   vol: number,
 ) {
   if (!key || key === 'none' || key === 'local') return
-  var volume = typeof vol === 'number' && vol >= 0 && vol <= 1 ? vol : 1
+  // 实际音量 = 全局音量 × 事件音量。事件触发与试听走同一入口，听到的就是触发时的响度
+  var volume =
+    (typeof vol === 'number' && vol >= 0 && vol <= 1 ? vol : 1) *
+    masterVolumeOf(cfg)
   if (sourceKey) {
     var now = Date.now()
     var last = lastPlayed.get(sourceKey)
@@ -1089,9 +1102,18 @@ function playSound(
   }
   playCount++
   if (playCount % 32 === 0) pruneLastPlayed()
+  // 实际音量为 0 即静音：不排程任何节点。合成音的增益包络走指数斜坡，
+  // 目标值不能为 0（真实浏览器里 exponentialRampToValueAtTime(0) 会抛 RangeError）
+  if (volume <= 0) return
   if (key.indexOf('data:') === 0) playCustom(key, volume)
   else if (key.indexOf('audio:') === 0) playAudioRef(key.slice(6), volume)
   else playBuiltin(key, volume)
+}
+
+/** 全局音量（0..1）：缺失或非法按 1，旧配置升级后的听感不变。 */
+function masterVolumeOf(cfg: SoundConfig | undefined) {
+  var v = cfg && cfg.masterVolume
+  return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1
 }
 
 /** 试听 / 上传后立即播放：跳过同源去抖。 */
@@ -1709,6 +1731,7 @@ var DICTS = {
     'transfer.export': '导出',
     'transfer.import': '导入',
     'control.volume': '音量',
+    'control.masterVolume': '全局音量',
     'control.play': '播放',
   },
   en: {
@@ -1740,6 +1763,7 @@ var DICTS = {
     'transfer.export': 'Export',
     'transfer.import': 'Import',
     'control.volume': 'Volume',
+    'control.masterVolume': 'Master volume',
     'control.play': 'Play',
   },
   'pt-BR': {
@@ -1772,6 +1796,7 @@ var DICTS = {
     'transfer.export': 'Exportar',
     'transfer.import': 'Importar',
     'control.volume': 'Volume',
+    'control.masterVolume': 'Volume geral',
     'control.play': 'Reproduzir',
   },
   es: {
@@ -1804,6 +1829,7 @@ var DICTS = {
     'transfer.export': 'Exportar',
     'transfer.import': 'Importar',
     'control.volume': 'Volumen',
+    'control.masterVolume': 'Volumen general',
     'control.play': 'Reproducir',
   },
 }
@@ -1981,6 +2007,40 @@ function SoundRadioGroup(props: {
   )
 }
 
+/** 音量滑块 + 百分比读数：全局音量与每类事件共用同一个控件；volume 为 0..1。 */
+function VolumeSlider(props: {
+  label: string
+  volume: number
+  disabled?: boolean
+  onChange: (value: number) => void
+}) {
+  var percent = Math.round(
+    (typeof props.volume === 'number' ? props.volume : 1) * 100,
+  )
+  return React.createElement(
+    'div',
+    { className: 'dns-notify-controls' },
+    React.createElement('input', {
+      className: 'dns-notify-range',
+      type: 'range',
+      min: 0,
+      max: 100,
+      step: 1,
+      value: percent,
+      'aria-label': props.label,
+      disabled: props.disabled === true,
+      onChange: function (ev) {
+        props.onChange(parseFloat(ev.target.value) / 100)
+      },
+    }),
+    React.createElement(
+      'span',
+      { className: 'dns-notify-pct' },
+      percent + '%',
+    ),
+  )
+}
+
 /** 单类事件：名称 + 音量一行，下方 Radio.Button 组；选本地文件时再展开文件行。 */
 function EventRow(props: {
   kind: string
@@ -2040,27 +2100,11 @@ function EventRow(props: {
         { className: 'dns-notify-title' },
         props.label,
       ),
-      React.createElement(
-        'div',
-        { className: 'dns-notify-controls' },
-        React.createElement('input', {
-          className: 'dns-notify-range',
-          type: 'range',
-          min: 0,
-          max: 100,
-          step: 1,
-          value: Math.round((typeof volume === 'number' ? volume : 1) * 100),
-          'aria-label': props.t('control.volume') + ': ' + props.label,
-          onChange: function (ev) {
-            props.onVolume(parseFloat(ev.target.value) / 100)
-          },
-        }),
-        React.createElement(
-          'span',
-          { className: 'dns-notify-pct' },
-          Math.round((typeof volume === 'number' ? volume : 1) * 100) + '%',
-        ),
-      ),
+      React.createElement(VolumeSlider, {
+        label: props.t('control.volume') + ': ' + props.label,
+        volume: volume,
+        onChange: props.onVolume,
+      }),
     ),
     React.createElement(SoundRadioGroup, {
       kind: stashKey,
@@ -2316,6 +2360,24 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
           label: t('section.title'),
           onChange: function (next) {
             setField('enabled', next)
+          },
+        }),
+      ),
+      // 全局音量：总开关之下、两个 Tab 之上，对主 agent 与子代理两个通道统一生效
+      React.createElement(
+        'div',
+        { className: 'dns-notify-row' + (enabled ? '' : ' is-disabled') },
+        React.createElement(
+          'span',
+          { className: 'dns-notify-title' },
+          t('control.masterVolume'),
+        ),
+        React.createElement(VolumeSlider, {
+          label: t('control.masterVolume'),
+          volume: cfg.masterVolume,
+          disabled: !enabled,
+          onChange: function (v) {
+            setField('masterVolume', v)
           },
         }),
       ),

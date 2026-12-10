@@ -45,6 +45,16 @@ Each event type has its **own sound and its own volume** (0–100%):
 - **Multiple tabs**: the same event rings only once (BroadcastChannel tie-break). A single
   tab plays immediately, with no 40 ms handshake.
 
+### Master volume
+
+A **master volume** slider sits at the top of the settings panel, directly below the master
+switch and above the 主 Agent / 子代理 tabs. It multiplies each event's own volume
+(`effective = masterVolume × <event>Volume`), so per-event balances are preserved while one
+control scales everything: main-agent events, subagent events, and the preview played when a
+sound option is clicked. It defaults to 100%, so existing configurations sound the same until
+it is moved; 0% silences every sound. Turning the master switch off dims the row and disables
+the slider together with the event rows.
+
 ### Separate subagent channel
 
 Subagent-originated events are detected and routed independently from the main agent:
@@ -56,9 +66,9 @@ Subagent-originated events are detected and routed independently from the main a
   unaffected by the subagent mute or ignore settings.
 
 The settings panel adds a **子代理事件 / Subagent Events** section with seven rows (same sound
-sources and per-row volume as the main events) plus an **ignore all subagent events** master
-switch. Subagent completion and stop default to **mute**; the other rows are configurable.
-Main-agent events are unchanged.
+sources and per-row volume as the main events) plus an **ignore all subagent events** switch.
+Both tabs share the master volume above them. Subagent completion and stop default to **mute**;
+the other rows are configurable. Main-agent events are unchanged.
 
 ### Sound sources
 
@@ -73,11 +83,12 @@ Each event picks one sound from a **Radio.Button group** in the settings panel:
 
 ### Settings panel (Settings → 声音通知 / Sound Notification)
 
-The master switch and config export/import stay visible; a **主 Agent / 子代理** tab bar
-switches the panel between the eight main event rows and the subagent panel (its own seven
-rows plus the 「忽略子代理事件」/ ignore-all-subagent-events switch). Each event row has a volume
-slider on the title row and a Radio.Group of Radio.Button options below — click to select
-and play; a local-file row with a choose/replace button appears when 本地文件 is selected.
+The master switch, the master volume slider, and config export/import stay visible; a
+**主 Agent / 子代理** tab bar switches the panel between the eight main event rows and the
+subagent panel (its own seven rows plus the 「忽略子代理事件」/ ignore-all-subagent-events
+switch). Each event row has a volume slider on the title row and a Radio.Group of
+Radio.Button options below — click to select and play; a local-file row with a choose/replace
+button appears when 本地文件 is selected.
 
 ## Configuration storage
 
@@ -85,8 +96,9 @@ and play; a local-file row with a choose/replace button appears when 本地文�
   `dsh-sound:config`), sanitizing every read and filling defaults. Uploaded
   local music files are stored in **IndexedDB** (`dsh-sound-audio`) instead —
   no localStorage quota limits.
-- Config keys: `enabled`, `quietCurrent`, `ignoreSubagent`, and eight main sound + eight main
-  volume fields — `completionSound` / `queuedSound` / `stoppedSound` / `approvalSound` /
+- Config keys: `enabled`, `quietCurrent`, `ignoreSubagent`, `masterVolume` (0–1, default 1;
+  multiplies every event volume on both channels), and eight main sound + eight main volume
+  fields — `completionSound` / `queuedSound` / `stoppedSound` / `approvalSound` /
   `questionSound` / `planReviewSound` / `goalBlockedSound` / `failureSound` (builtin key,
   `none`, `local`, `data:` URL, or `audio:<id>`) and `completionVolume` … `failureVolume`
   (0–1, including `queuedVolume`) — plus the matching `subagentCompletionSound` …
@@ -96,9 +108,11 @@ and play; a local-file row with a choose/replace button appears when 本地文�
   event (`completion`, … and `subagent-completion`, …) so switching to a built-in sound and
   back does not drop it.
 - **Migration**: 0.2.0 configs get `defaultSound` → `completionSound`; 0.4.x configs missing
-  the `stoppedSound` / `stoppedVolume` fields pick up their defaults (user stop = mute).
-  Voice/TTS values degrade to the per-event default, and `attentionSound` / `workspaces` /
-  `debounceMs` / global `volume` / voice settings are dropped.
+  the `stoppedSound` / `stoppedVolume` fields pick up their defaults (user stop = mute); configs
+  from before the master volume get `masterVolume: 1`. Voice/TTS values degrade to the per-event
+  default, and `attentionSound` / `workspaces` / `debounceMs` / voice settings are dropped. The
+  0.2.0 global `volume` stays dropped and is not reused: `masterVolume` is a new key, so an old
+  stored `volume: 0.5` does not suddenly halve every sound.
 - **Export / import**: the settings panel downloads the full config as JSON
   (IndexedDB audio references are inlined as data URLs) and restores it from a
   JSON file — moving browsers or machines does not require reconfiguration.
@@ -134,7 +148,7 @@ and play; a local-file row with a choose/replace button appears when 本地文�
 **Failure bounds**
 
 - Playback failures (browser autoplay policy, unsupported audio) stay silent; the UI
-  keeps working.
+  keeps working. An effective volume of 0 schedules no audio nodes at all.
 - Unavailable IndexedDB/localStorage degrades to in-memory configuration; unreadable
   audio references are ignored.
 - Unavailable or unparseable event streams degrade to session-snapshot diffing;

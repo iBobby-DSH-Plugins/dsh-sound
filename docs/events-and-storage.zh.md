@@ -40,6 +40,14 @@
 - **多标签页**：同时打开多个标签页时同一次事件只响一声（BroadcastChannel 决胜）；
   单标签页立即播放，不做 40ms 握手。
 
+### 全局音量
+
+设置面板顶部、总开关之下、主 Agent / 子代理 Tab 之上有一条**全局音量**滑块。它与每类事件
+自己的音量相乘（`实际音量 = masterVolume × <事件>Volume`），各事件之间的音量比例保持不变，
+只用一个控件统一调整所有声音：主 agent 事件、子代理事件，以及点击声音选项时的试听。默认 100%，
+旧配置在拖动之前听感不变；拖到 0% 即全部静音。关闭总开关时，这一行与事件列表一同置灰，
+滑块不可操作。
+
 ### 子代理事件独立通道
 
 子代理来源的事件与主 agent 分开检测、独立控制：
@@ -52,7 +60,7 @@
 设置面板新增**子代理事件**分区：七个事件行（声音来源与音量控件与主事件一致），
 外加一个「忽略子代理事件」总开关。子代理完成与停止默认静音，其余事件可单独配置，
 主 agent 事件行为不变。「排队续跑」只属于人类输入，没有子代理行——子代理会话里的排队
-来自父代理而不是人。
+来自父代理而不是人。两个 Tab 共用上方的全局音量。
 
 ### 声音来源
 
@@ -65,7 +73,7 @@
 
 ### 设置面板（设置 → 声音通知）
 
-总开关与配置导入/导出保持常驻；**主 Agent / 子代理** 两个 Tab 切换面板：
+总开关、全局音量滑块与配置导入/导出保持常驻；**主 Agent / 子代理** 两个 Tab 切换面板：
 主 Tab 是八类主事件行，子代理 Tab 是七类子代理事件行加「忽略子代理事件」开关。
 每个事件行标题行右侧为音量滑块，下方为 Radio.Button 分段选择（点击即选中并播放）；
 选「本地文件」时行下方出现选择/更换按钮与文件名。
@@ -74,7 +82,8 @@
 
 - 客户端配置保存在浏览器 **localStorage**（键 `dsh-sound:config`），读取时做字段校验与默认值兜底。
   上传的本地音乐存入 **IndexedDB**（`dsh-sound-audio`），不受 localStorage 容量限制。
-- 配置键：`enabled`、`quietCurrent`、`ignoreSubagent`，以及八个主声音 + 八个主音量字段——
+- 配置键：`enabled`、`quietCurrent`、`ignoreSubagent`、`masterVolume`（0–1，默认 1；
+  与两个通道的每类事件音量相乘），以及八个主声音 + 八个主音量字段——
   `completionSound` / `queuedSound` / `stoppedSound` / `approvalSound` / `questionSound` /
   `planReviewSound` / `goalBlockedSound` / `failureSound`（内置键 / `none` / `local` /
   `data:` URL / `audio:<id>`）与 `completionVolume` … `failureVolume`（0–1，含
@@ -84,9 +93,10 @@
   `localFiles` 记住每类事件（`completion` … 与 `subagent-completion` …）上次选的
   本地文件，切到内置音再切回时不丢。
 - **旧配置自动迁移**：0.2.0 的 `defaultSound` 迁为 `completionSound`；0.4.x 配置缺少的
-  `stoppedSound` / `stoppedVolume` 等新字段按默认值补齐（用户停止 = 静音）。其余旧字段
-  （`attentionSound`、`workspaces`、`debounceMs`、全局 `volume`、语音设置）一律忽略，
-  voice/TTS 值降级为该类默认音。
+  `stoppedSound` / `stoppedVolume` 等新字段按默认值补齐（用户停止 = 静音）；没有全局音量的
+  旧配置补 `masterVolume: 1`。其余旧字段（`attentionSound`、`workspaces`、`debounceMs`、
+  语音设置）一律忽略，voice/TTS 值降级为该类默认音。0.2.0 的全局 `volume` 同样继续忽略、
+  不复用：全局音量使用新键 `masterVolume`，旧存量的 `volume: 0.5` 不会让所有声音突然减半。
 - **导出 / 导入**：设置面板可把完整配置下载为 JSON（IndexedDB 音频引用内嵌为 data URL），
   也可从 JSON 文件恢复——换浏览器 / 换设备无需重新配置。
 - 宿主端导出 `Config`，由 Loader 发现配置 schema。浏览器声音偏好仍保存于
@@ -116,7 +126,7 @@
 
 **失败边界**
 
-- 播放失败(浏览器自动播放策略、音频不支持)静默降级,界面不受影响。
+- 播放失败(浏览器自动播放策略、音频不支持)静默降级,界面不受影响;实际音量为 0 时不排程任何音频节点。
 - IndexedDB/localStorage 不可用时退化为内存配置;读不到的音频引用直接忽略。
 - 事件流不可用或帧解析失败时降级为会话快照 diff;畸形帧被忽略且不崩溃。
 - 每次读取配置都会按已知字段与默认值做清洗。
