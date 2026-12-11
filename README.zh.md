@@ -4,7 +4,7 @@
 
 为 DSH Web UI 和 Desktop 提供提示音：回合完成、人类排队续跑、停止、审批、提问、计划评审、目标受阻与失败。主会话和子代理分别配置声音与音量，自定义音频保存在浏览器中。
 
-这是 [AI-Galaxy-GPU/dsh-sound](https://github.com/AI-Galaxy-GPU/dsh-sound) 的 [iBobbyTS fork](https://github.com/iBobbyTS/dsh-sound)。以下安装本 checkout；上游 npm 包不包含本 fork 的改动。
+这是 [AI-Galaxy-GPU/dsh-sound](https://github.com/AI-Galaxy-GPU/dsh-sound) 的 [iBobbyTS fork](https://github.com/iBobby-DSH-Plugins/dsh-sound)。以下安装本 checkout；上游 npm 包不包含本 fork 的改动。
 
 ## 兼容性
 
@@ -15,7 +15,7 @@
 需要 DSH、Node.js `>=20`，以及 DSH 插件安装所需的 pnpm。仓库已包含运行文件，无需构建。
 
 ```sh
-git clone https://github.com/iBobbyTS/dsh-sound.git
+git clone https://github.com/iBobby-DSH-Plugins/dsh-sound.git
 cd dsh-sound
 dsh plugin --profile web add "$PWD"
 ```
@@ -31,5 +31,5 @@ Desktop 请在应用插件管理器中选择此目录；`desktop` profile 由应
 ## 文档
 
 - [事件、设置、存储与兼容](docs/events-and-storage.zh.md)
-- [开发](docs/development.md) · [开发规范](https://github.com/iBobbyTS/dsh-sound/blob/main/AGENTS.md)
+- [开发](docs/development.md) · [开发规范](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/AGENTS.md)
 - [历史](CHANGELOG.md) · [MIT 许可](LICENSE)

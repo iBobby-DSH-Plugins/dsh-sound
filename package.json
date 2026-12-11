@@ -6,11 +6,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iBobbyTS/dsh-sound.git"
+    "url": "git+https://github.com/iBobby-DSH-Plugins/dsh-sound.git"
   },
-  "homepage": "https://github.com/iBobbyTS/dsh-sound#readme",
+  "homepage": "https://github.com/iBobby-DSH-Plugins/dsh-sound#readme",
   "bugs": {
-    "url": "https://github.com/iBobbyTS/dsh-sound/issues"
+    "url": "https://github.com/iBobby-DSH-Plugins/dsh-sound/issues"
   },
   "type": "module",
   "main": "./lib/index.js",

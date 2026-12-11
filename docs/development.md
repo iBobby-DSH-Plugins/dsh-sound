@@ -1,6 +1,6 @@
 # Development
 
-[AGENTS](https://github.com/iBobbyTS/dsh-sound/blob/main/AGENTS.md) owns development requirements. `src/index.ts` is the Host source and `src/client.ts` is the browser source. Explicit builds generate `lib/` JS, maps and the Host declarations from these sources; `locale/` owns localized metadata and settings copy.
+[AGENTS](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/AGENTS.md) owns development requirements. `src/index.ts` is the Host source and `src/client.ts` is the browser source. Explicit builds generate `lib/` JS, maps and the Host declarations from these sources; `locale/` owns localized metadata and settings copy.
 
 From the fork checkout:
 

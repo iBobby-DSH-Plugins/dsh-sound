@@ -4,7 +4,7 @@ English · [中文](README.zh.md)
 
 Sound notifications for DSH Web UI and Desktop: turn completion, queued human follow-ups, stops, approvals, questions, plan reviews, blocked goals, and failures. Main and subagent channels have separate sounds and volumes; custom audio is stored in the browser.
 
-This is the [iBobbyTS fork](https://github.com/iBobbyTS/dsh-sound) of [AI-Galaxy-GPU/dsh-sound](https://github.com/AI-Galaxy-GPU/dsh-sound). Install this checkout to get the fork's changes; the upstream npm package does not include them.
+This is the [iBobbyTS fork](https://github.com/iBobby-DSH-Plugins/dsh-sound) of [AI-Galaxy-GPU/dsh-sound](https://github.com/AI-Galaxy-GPU/dsh-sound). Install this checkout to get the fork's changes; the upstream npm package does not include them.
 
 ## Compatibility
 
@@ -15,7 +15,7 @@ Verified: DSH 0.2.2-rc.2 (source review, automated checks, and isolated Web chec
 Requires DSH, Node.js `>=20`, and pnpm for DSH plugin installation. The repository already contains the runtime files and needs no build.
 
 ```sh
-git clone https://github.com/iBobbyTS/dsh-sound.git
+git clone https://github.com/iBobby-DSH-Plugins/dsh-sound.git
 cd dsh-sound
 dsh plugin --profile web add "$PWD"
 ```
@@ -31,5 +31,5 @@ Audio files live in IndexedDB and settings in localStorage. Browser autoplay res
 ## Documentation
 
 - [Events, settings, storage, and compatibility](docs/events-and-storage.md)
-- [Development](docs/development.md) · [Development rules](https://github.com/iBobbyTS/dsh-sound/blob/main/AGENTS.md)
+- [Development](docs/development.md) · [Development rules](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/AGENTS.md)
 - [History](CHANGELOG.md) · [MIT license](LICENSE)
