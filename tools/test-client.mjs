@@ -186,6 +186,7 @@ function makeClient(seededConfig, options) {
   const hookState = []
   let hookCursor = 0
   const react = {
+    useId: () => "channels",
     createElement: (type, props, ...children) => {
       const node = { type, props: props || {}, children }
       created.push(node)
@@ -205,7 +206,16 @@ function makeClient(seededConfig, options) {
   factoryFn(fakeWindow)
   const entry = registered['@ai-galaxy/dsh-sound']
   if (!entry) throw new Error('client bundle must register under the package name (@ai-galaxy/dsh-sound)')
-  const exportsObj = entry.factory((spec) => (spec === 'react' ? react : undefined))
+  const primitives = {
+    Button: 'button',
+    Switch: ({checked, label, onChange}) => react.createElement('button', {
+      role: 'switch', 'aria-label': label, 'aria-checked': String(checked), onClick: () => onChange(!checked),
+    }),
+    SegmentedControl: ({options, value, onChange}) => options.map(option => react.createElement('button', {
+      role: 'tab', 'aria-selected': String(value === option.value), onClick: () => onChange(option.value),
+    }, option.label)),
+  }
+  const exportsObj = entry.factory(spec => ({ react, '@deepseek-ai/dsh-client-ui-primitives': primitives })[spec])
 
   // ---- sessions.list double ----
   const row = (extra) => Object.assign(
@@ -1283,7 +1293,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   ok(radios[6].props.checked === true, 'completion 本地文件 Radio.Button is checked for an audio: value')
   const audioInputs = env.created.filter((n) => n.type === 'input' && n.props.type === 'file' && n.props.accept === 'audio/*')
   ok(audioInputs.length === 2, 'file pickers appear below events with a local file selected')
-  const fileButtons = env.created.filter((n) => n.type === 'button' && n.props.className === 'dns-notify-btn dns-notify-btn-sm')
+  const fileButtons = env.created.filter((n) => n.type === 'button' && ['选择', '更换'].includes(n.children[0]))
   ok(fileButtons.length === 2, 'file rows render 选择/更换 buttons')
   const names = env.created.filter((n) => n.type === 'span' && n.props.className === 'dns-notify-file-name')
   ok(names.length === 2, 'file rows show clickable file names')
@@ -1318,7 +1328,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
     'sound.finished', 'sound.attention', 'sound.ding', 'sound.chime', 'sound.bell', 'sound.complete', 'sound.success', 'sound.none', 'sound.local',
     'event.queued', 'event.stopped', 'event.approval', 'event.question', 'event.planReview', 'event.goalBlocked', 'event.failure',
     'file.embeddedAudio', 'file.noneSelected', 'file.replace', 'file.choose', 'file.clickToPlay',
-    'status.configUnavailable', 'section.title', 'tab.mainAgent', 'tab.subagents', 'subagent.ignoreEvents',
+    'status.configUnavailable', 'section.title', 'section.enabled', 'tab.mainAgent', 'tab.subagents', 'subagent.ignoreEvents',
     'transfer.title', 'transfer.export', 'transfer.import', 'control.volume', 'control.masterVolume', 'control.play',
   ]
   ok(env.languages.get('pt-BR').label === 'Português (Brasil)', 'pt-BR language is registered')

@@ -1,3 +1,4 @@
+import { Button, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { NotifySoundConfig } from './protocol.js'
 type SoundField = Extract<keyof NotifySoundConfig, `${string}Sound`>
 type VolumeField = Extract<keyof NotifySoundConfig, `${string}Volume`>
@@ -100,7 +101,8 @@ var LOCAL_KEY = 'dsh-sound:config'
 
 /* ---------------- 样式（一次注入，HMR 重载时去重） ---------------- */
 var CSS = [
-  '.dns-notify-page{display:flex;flex-direction:column;max-width:680px;}',
+  '.dns-notify-page{display:flex;flex-direction:column;max-width:720px;color:var(--dsw-alias-label-primary);}',
+  '.dns-notify-page>h2{margin:0 0 24px;font-size:16px;font-weight:500;line-height:24px;}',
   '.dns-notify-page>:last-child{border-bottom:none;}',
   '.dns-notify-title{flex:1;min-width:0;font-size:14px;font-weight:400;line-height:22px;',
   'color:var(--dsw-alias-label-primary,#333);}',
@@ -111,14 +113,6 @@ var CSS = [
   'border-bottom:1px solid var(--dsw-alias-border-l2,#e5e5e5);}',
   '.dns-notify-event>.dns-notify-row{padding:0;border-bottom:none;}',
   '.dns-notify-events.is-disabled,.dns-notify-row.is-disabled{opacity:0.4;pointer-events:none;}',
-  '.dns-notify-tabs{display:flex;gap:4px;padding:12px 0 0;',
-  'border-bottom:1px solid var(--dsw-alias-border-l2,#e5e5e5);}',
-  '.dns-notify-tab{font:inherit;font-size:13px;line-height:20px;cursor:pointer;padding:6px 12px;',
-  'border:none;background:none;color:var(--dsw-alias-label-secondary,#666);',
-  'border-bottom:2px solid transparent;margin-bottom:-1px;}',
-  '.dns-notify-tab:hover{color:var(--dsw-alias-label-primary,#333);}',
-  '.dns-notify-tab.is-active{color:var(--dsw-alias-brand-primary,#3b82f6);',
-  'border-bottom-color:var(--dsw-alias-brand-primary,#3b82f6);}',
   '.dns-notify-controls{display:flex;align-items:center;gap:12px;flex:none;}',
   '.dns-notify-radio-group{display:inline-flex;flex-wrap:wrap;width:fit-content;',
   'border:1px solid var(--dsw-alias-border-l2,#e5e5e5);border-radius:8px;overflow:hidden;}',
@@ -132,27 +126,15 @@ var CSS = [
   'color:var(--dsw-alias-label-primary-foreground,#fff);}',
   '.dns-notify-radio-btn.is-checked:hover{background:var(--dsw-alias-brand-primary,#3b82f6);}',
   '.dns-notify-radio-btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}',
-  '.dns-notify-btn{font:inherit;font-size:14px;line-height:22px;cursor:pointer;flex:none;',
-  'height:36px;padding:0 14px;color:var(--dsw-alias-label-primary,#333);',
-  'background:var(--dsw-alias-bg-module-platform,#f5f6f7);',
-  'border:1px solid var(--dsw-alias-border-l2,#e5e5e5);border-radius:18px;}',
-  '.dns-notify-btn:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0);}',
-  '.dns-notify-btn-sm{height:28px;padding:0 12px;border-radius:14px;font-size:12px;line-height:18px;}',
   '.dns-notify-range{width:220px;flex:none;accent-color:var(--dsw-alias-brand-primary,#3b82f6);}',
   '.dns-notify-pct{width:36px;flex:none;font-size:12px;line-height:18px;',
   'color:var(--dsw-alias-label-tertiary,#888);font-variant-numeric:tabular-nums;}',
-  '.dns-notify-switch{position:relative;width:36px;height:20px;padding:0;border:none;border-radius:10px;',
-  'background:var(--dsw-alias-bg-module-platform,#e5e5e5);cursor:pointer;flex:none;}',
-  '.dns-notify-switch.is-on{background:var(--dsw-alias-brand-primary,#3b82f6);}',
-  '.dns-notify-switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;',
-  'border-radius:50%;background:var(--dsw-alias-bg-layer-1,#fff);}',
-  '.dns-notify-switch.is-on .dns-notify-switch-thumb{left:18px;}',
   '.dns-notify-file-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
   '.dns-notify-file-name{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;',
   'color:var(--dsw-alias-label-tertiary,#888);cursor:pointer;user-select:none;}',
   '.dns-notify-file-name:hover{color:var(--dsw-alias-label-primary,#333);text-decoration:underline;}',
   '.dns-notify-file-play{font-size:10px;color:var(--dsw-alias-label-tertiary,#888);}',
-  '.dns-notify-radio-btn:focus-within,.dns-notify-switch:focus-visible,.dns-notify-btn:focus-visible{',
+  '.dns-notify-radio-btn:focus-within{',
   'outline:2px solid var(--dsw-alias-state-business-primary,#3b82f6);outline-offset:2px;}',
 ].join('\n')
 var cssTagId = 'dsh-sound/style'
@@ -1712,6 +1694,7 @@ var DICTS = {
     'file.clickToPlay': '点击播放',
     'status.configUnavailable': '声音通知配置暂不可用。',
     'section.title': '通知音效',
+    'section.enabled': '启用通知音效',
     'tab.mainAgent': '主 Agent',
     'tab.subagents': '子代理',
     'subagent.ignoreEvents': '忽略子代理事件',
@@ -1746,6 +1729,7 @@ var DICTS = {
     'file.clickToPlay': 'Click to play',
     'status.configUnavailable': 'Sound notification settings are unavailable.',
     'section.title': 'Notification Sound',
+    'section.enabled': 'Enable notification sounds',
     'tab.mainAgent': 'Main agent',
     'tab.subagents': 'Subagents',
     'subagent.ignoreEvents': 'Ignore subagent events',
@@ -1781,6 +1765,7 @@ var DICTS = {
     'status.configUnavailable':
       'As configurações de notificações sonoras não estão disponíveis.',
     'section.title': 'Som de notificação',
+    'section.enabled': 'Ativar sons de notificação',
     'tab.mainAgent': 'Agente principal',
     'tab.subagents': 'Subagentes',
     'subagent.ignoreEvents': 'Ignorar eventos de subagentes',
@@ -1816,6 +1801,7 @@ var DICTS = {
     'status.configUnavailable':
       'La configuración de notificaciones sonoras no está disponible.',
     'section.title': 'Sonido de notificación',
+    'section.enabled': 'Activar sonidos de notificación',
     'tab.mainAgent': 'Agente principal',
     'tab.subagents': 'Subagentes',
     'subagent.ignoreEvents': 'Ignorar eventos de subagentes',
@@ -1857,27 +1843,6 @@ function soundKeyOf(sound: string, kind: string, isSubagent: boolean) {
   return isSubagent ? 'none' : SOUND_DEFAULT[kind] || 'ding'
 }
 
-function EnableSwitch(props: {
-  checked: boolean
-  label: string
-  onChange: (value: boolean) => void
-}) {
-  var on = props.checked === true
-  return React.createElement(
-    'button',
-    {
-      type: 'button',
-      role: 'switch',
-      'aria-checked': on ? 'true' : 'false',
-      'aria-label': props.label,
-      className: 'dns-notify-switch' + (on ? ' is-on' : ''),
-      onClick: function () {
-        props.onChange(!on)
-      },
-    },
-    React.createElement('span', { className: 'dns-notify-switch-thumb' }),
-  )
-}
 
 /** 「本地文件」行：选择/更换按钮（隐藏 input）+ 可点击播放的已选文件名。 */
 function LocalFileRow(props: {
@@ -1915,10 +1880,10 @@ function LocalFileRow(props: {
     'div',
     { className: 'dns-notify-file-row' },
     React.createElement(
-      'button',
+      Button,
       {
         type: 'button',
-        className: 'dns-notify-btn dns-notify-btn-sm',
+        variant: 'outline', size: 'sm',
         onClick: function () {
           if (inputRef.current) inputRef.current.click()
         },
@@ -2220,6 +2185,7 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
       return React.createElement(
         'div',
         { className: 'dns-notify-page' },
+      React.createElement('h2', null, t('section.title')),
         React.createElement(
           'div',
           { className: 'dns-notify-hint' },
@@ -2339,23 +2305,22 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
     var ignoreSubagent = cfg.ignoreSubagent === true
     var tab = tabPair[0]
     var setTab = tabPair[1]
-    var tabClass = function (key: string) {
-      return 'dns-notify-tab' + (tab === key ? ' is-active' : '')
-    }
+    const tabsId = React.useId()
     return React.createElement(
       'div',
       { className: 'dns-notify-page' },
+      React.createElement('h2', null, t('section.title')),
       React.createElement(
         'div',
         { className: 'dns-notify-row' },
         React.createElement(
           'span',
           { className: 'dns-notify-title' },
-          t('section.title'),
+          t('section.enabled'),
         ),
-        React.createElement(EnableSwitch, {
+        React.createElement(Switch, {
           checked: enabled,
-          label: t('section.title'),
+          label: t('section.enabled'),
           onChange: function (next) {
             setField('enabled', next)
           },
@@ -2379,37 +2344,13 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
           },
         }),
       ),
-      React.createElement(
-        'div',
-        { className: 'dns-notify-tabs', role: 'tablist' },
-        React.createElement(
-          'button',
-          {
-            type: 'button',
-            role: 'tab',
-            'aria-selected': tab === 'main' ? 'true' : 'false',
-            className: tabClass('main'),
-            onClick: function () {
-              setTab('main')
-            },
-          },
-          t('tab.mainAgent'),
-        ),
-        React.createElement(
-          'button',
-          {
-            type: 'button',
-            role: 'tab',
-            'aria-selected': tab === 'subagent' ? 'true' : 'false',
-            className: tabClass('subagent'),
-            onClick: function () {
-              setTab('subagent')
-            },
-          },
-          t('tab.subagents'),
-        ),
-      ),
-      tab === 'main'
+      React.createElement(SegmentedControl<string>, {
+        id: tabsId, value: tab, label: t('section.title'), onChange: setTab,
+        options: [{ value: 'main', label: t('tab.mainAgent') }, { value: 'subagent', label: t('tab.subagents') }],
+      }),
+      React.createElement('div', {
+        role: 'tabpanel', id: tabsId + '-' + tab + '-panel', 'aria-labelledby': tabsId + '-' + tab,
+      }, tab === 'main'
         ? React.createElement(
             'div',
             {
@@ -2428,7 +2369,7 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
                 { className: 'dns-notify-title' },
                 t('subagent.ignoreEvents'),
               ),
-              React.createElement(EnableSwitch, {
+              React.createElement(Switch, {
                 checked: ignoreSubagent,
                 label: t('subagent.ignoreEvents'),
                 onChange: function (next) {
@@ -2445,7 +2386,7 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
               },
               buildSubagentRows(),
             ),
-          ),
+          )),
       React.createElement(
         'div',
         { className: 'dns-notify-row' },
@@ -2458,10 +2399,10 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
           'div',
           { className: 'dns-notify-controls' },
           React.createElement(
-            'button',
+            Button,
             {
               type: 'button',
-              className: 'dns-notify-btn',
+              variant: 'outline', size: 'sm',
               onClick: function () {
                 exportConfig(cfg)
               },
@@ -2469,10 +2410,10 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
             t('transfer.export'),
           ),
           React.createElement(
-            'button',
+            Button,
             {
               type: 'button',
-              className: 'dns-notify-btn',
+              variant: 'outline', size: 'sm',
               onClick: function () {
                 if (importRef.current) importRef.current.click()
               },
@@ -2552,7 +2493,7 @@ function apply(ctx: ClientContext) {
       {
         name: 'settings.section',
         id: 'dsh-sound',
-        order: 90,
+        order: 1070,
         label: function () {
           return t('section.title')
         },
