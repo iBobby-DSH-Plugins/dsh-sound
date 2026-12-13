@@ -10,22 +10,22 @@ Each event type has its **own sound and its own volume** (0–100%):
 
 | Event | Detection (DSH 0.3.0-rc.1 client surface) | Default sound |
 |---|---|---|
-| Turn end | retained session `turn/end` with `reason.kind === 'completed'`; other sessions via list-row `running` true → false | Chime |
-| Queued follow-up | same, and the agent's `inbox` projection still holds **human** input (`next-turn` / `next-step`) | Ding |
+| Turn end | retained session `turn/end` with `reason.kind === 'completed'`; other sessions via list-row `running` true → false | Finished |
+| Queued follow-up | same, and the agent's `inbox` projection still holds **human** input (`next-turn` / `next-step`) | Queued follow-up |
 | User stop | `turn/end` with `reason.kind === 'aborted'` (`user` / `parent` / `disposed` / `legacy`) | Mute |
-| Approval request | `uiSession.pendingInteractions` `pendingInteraction.kind === 'approval'` | Ding |
-| User question | `pendingInteraction.kind === 'question'` | Ding |
-| Plan review | `pendingInteraction.kind === 'plan-review'` | Ding |
-| Goal blocked | list-row goal projection `phase` entering `blocked` | Ding |
-| Failure | `turn/end` `error` / `interrupted` / `aborted(hook)`; `api-session/error` | Bell |
+| Approval request | `uiSession.pendingInteractions` `pendingInteraction.kind === 'approval'` | Attention |
+| User question | `pendingInteraction.kind === 'question'` | Attention |
+| Plan review | `pendingInteraction.kind === 'plan-review'` | Attention |
+| Goal blocked | list-row goal projection `phase` entering `blocked` | Attention |
+| Failure | `turn/end` `error` / `interrupted` / `aborted(hook)`; `api-session/error` | Failure |
 
 - **Completion** respects the “quiet current session” option (current session derived from
   the list row `retainedBy.mainView`); **attention** events (approval / question / plan-review /
   goal-blocked / failure) always ring.
 - **Queued follow-up** separates a turn boundary from real completion: when a `completed`
   turn still has human input in the `inbox` projection, the Host immediately opens the next
-  turn (`if (!this.inbox.hasPending) return false` in `agent-loop`), so the completion chime
-  is replaced by the dedicated queued sound (`queuedSound` / `queuedVolume`, Ding by
+  turn (`if (!this.inbox.hasPending) return false` in `agent-loop`), so the completion sound
+  is replaced by the dedicated queued sound (`queuedSound` / `queuedVolume`, Queued follow-up by
   default). Only human input counts (`source.kind === 'user'`); goal continuations and
   subagent back-fills do not. Other end reasons are untouched, so failures and user stops
   keep their own sounds. The queue is tracked from `agent/inbox/spliced` events (the same
@@ -66,13 +66,13 @@ Subagent-originated events are detected and routed independently from the main a
 
 The settings panel adds a **子代理事件 / Subagent Events** section with seven rows (same sound
 sources and per-row volume as the main events) plus an **ignore all subagent events** switch.
-Both tabs share the master volume above them. Subagent completion and stop default to **mute**;
-the other rows are configurable. Main-agent events are unchanged.
+Both tabs share the master volume above them. All seven subagent sounds default to **mute** and can be set independently. Main-agent events are unchanged.
 
 ### Sound sources
 
 Each event picks one sound from a **Radio.Button group** in the settings panel:
 
+- **Bundled recordings** — Finished, Queued follow-up, Attention and Failure. Existing selections and imported files are preserved.
 - **Built-in synthesized sounds** — Ding / Chime / Bell / Complete / Success, generated live
   with Web Audio, no audio files required.
 - **Mute** — silence that event.
@@ -102,7 +102,7 @@ button appears when 本地文件 is selected.
   `none`, `local`, `data:` URL, or `audio:<id>`) and `completionVolume` … `failureVolume`
   (0–1, including `queuedVolume`) — plus the matching `subagentCompletionSound` …
   `subagentFailureSound` / `subagentCompletionVolume` … `subagentFailureVolume` pairs for
-  the subagent channel (seven events, completion and stop default to `none`; there is no
+  the subagent channel (seven events, all default to `none`; there is no
   `subagentQueued*`). `localFiles` keeps the last chosen local file per
   event (`completion`, … and `subagent-completion`, …) so switching to a built-in sound and
   back does not drop it.

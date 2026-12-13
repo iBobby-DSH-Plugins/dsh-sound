@@ -1,5 +1,5 @@
 import { build } from 'tsdown'
-import { rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -11,6 +11,12 @@ await build({
   clean: false, dts: false, deps: { neverBundle: [/.*/] },
 })
 await build({
+ // The Host's package asset route does not serve audio. Embed each clip once.
+ define: { __NOTIFICATIONS__: JSON.stringify(Object.fromEntries(
+   ['finished', 'queued', 'attention', 'failed'].map(key => [
+     key, 'data:audio/mpeg;base64,' + readFileSync('src/client/audio/' + key + '.mp3').toString('base64'),
+   ]),
+ )) },
  entry: ["src/client.ts"], outDir: 'lib', platform: 'browser', format: 'cjs',
  target: 'es2022', sourcemap: true, clean: false, dts: false,
  deps: { neverBundle: ["react", "react/jsx-runtime", "react-dom", "@deepseek-ai/dsh-client-ui-primitives"] },

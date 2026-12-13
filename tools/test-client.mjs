@@ -92,7 +92,19 @@ function createProjectionStore(initial) {
 }
 
 
-function makeEnv(seededConfig, options) {
+// Use distinct explicit synth choices for oscillator-level event and gain checks.
+function makeEnv(config, options) {
+  const tones = {
+    completionSound: 'chime', queuedSound: 'ding', failureSound: 'bell',
+    approvalSound: 'ding', questionSound: 'ding', goalBlockedSound: 'ding', planReviewSound: 'ding',
+    subagentApprovalSound: 'ding', subagentQuestionSound: 'ding', subagentPlanReviewSound: 'ding',
+    subagentFailureSound: 'bell', subagentGoalBlockedSound: 'bell',
+  }
+  if (config && 'defaultSound' in config) delete tones.completionSound
+  return makeClient({ ...tones, ...config }, options)
+}
+
+function makeClient(seededConfig, options) {
   options = options || {}
   const registered = {}
   let oscCount = 0
@@ -811,19 +823,19 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   ok(env.freqs.includes(FREQ.chime), 'a drained queue at turn end plays the completion chime again')
 }
 {
-  // 0.6.0 configs without the queued fields: the sanitizer supplies the default (ding)
+  // 0.6.0 configs without the queued fields: the sanitizer supplies the bundled default
   // and a config write persists it.
-  const env = makeEnv({ completionSound: 'chime' })
+  const env = makeClient({ completionSound: 'chime' })
   env.exportsObj.apply(env.ctx)
   env.bind('s1', null, null, inboxState([human('m1')]))
   env.setRunning('s1', true)
   env.appendTurnEnd('s1', 1, completed)
-  ok(env.freqs.includes(FREQ.ding), 'an older config gets the queued default sound')
+  ok(env.bufferPlays.length === 1, 'an older config gets the queued default sound')
   env.renderUI()
   const enabledSwitch = env.created.find((n) => n.type === 'button' && n.props.role === 'switch')
   enabledSwitch.props.onClick()
   const stored = JSON.parse(env.storage.get('dsh-sound:config'))
-  ok(stored.queuedSound === 'ding' && stored.queuedVolume === 1, 'a config write persists queuedSound / queuedVolume')
+  ok(stored.queuedSound === 'queued' && stored.queuedVolume === 1, 'a config write persists queuedSound / queuedVolume')
   ok(stored.subagentQueuedSound === undefined, 'the queued event has no subagent counterpart')
 }
 {
@@ -1042,7 +1054,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
     env.setRunning('s1', false)
   } catch (e) { threw = true; console.log(e) }
   ok(!threw, 'garbage config does not crash')
-  ok(env.freqs.includes(FREQ.chime), 'sanitized defaults still play (enabled=true, completionSound=chime)')
+  ok(env.bufferPlays.length === 1, 'invalid values fall back to the bundled completion clip')
 }
 {
   // legacy 0.2.0 config migration
@@ -1068,7 +1080,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   env.exportsObj.apply(env.ctx)
   env.setRunning('s1', true)
   env.setRunning('s1', false)
-  ok(env.freqs[0] === FREQ.chime, 'legacy voice completion degrades to chime')
+  ok(env.bufferPlays.length === 1, 'legacy voice completion uses the bundled default')
 }
 {
   // 0.4.x config without stopped fields: defaults apply and the next write persists them
@@ -1146,7 +1158,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
 // 10. settings UI
 // =====================================================================================
 {
-  const env = makeEnv(undefined)
+  const env = makeClient(undefined)
   env.exportsObj.apply(env.ctx)
   let threw = false
   try { env.renderUI() } catch (e) { threw = true; console.log(e) }
@@ -1162,14 +1174,22 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
     'radio groups are named per event kind, with queued second and stopped third')
 
   const radios = env.created.filter((n) => n.type === 'input' && n.props.type === 'radio')
-  ok(radios.length === 56, 'renders 56 Radio.Button inputs (8 events x 7 options)')
-  ok(radios.slice(0, 7).map((r) => r.props.value).join(',') === 'ding,chime,bell,complete,success,none,local', 'completion group lists all sound options incl. local')
-  ok(radios[1].props.checked === true, 'completion default chime is checked')
-  ok(radios[7].props.name === 'dsh-sound-queued' && radios[14].props.name === 'dsh-sound-stopped'
-    && radios[21].props.name === 'dsh-sound-approval', 'Radio.Button names are scoped per event')
-  ok(radios[15].props.checked === false && radios[19].props.checked === true, 'stopped defaults to the 静音 option')
-  ok(radios[14].props.value === 'ding' && radios[19].props.value === 'none', 'stopped row lists the same options')
-  ok(radios[7].props.checked === true && radios[7].props.value === 'ding', 'queued defaults to ding, distinct from the completion chime')
+  const defaults = ['finished','queued','none','attention','attention','attention','attention','failed']
+  for (const group of groups) {
+    const row = radios.filter(r => r.props.name === 'dsh-sound-' + group.props['data-kind'])
+    ok(row.map(r => r.props.value).join() === 'ding,chime,bell,complete,success,none,local,finished,queued,attention,failed',
+      'each event has independently scoped options: ' + group.props['data-kind'])
+  }
+  ok(radios.length === 88, 'eight rows have eleven sound choices each')
+  ok(radios.filter(r => r.props.checked).map(r => r.props.value).join() === defaults.join(), 'all event defaults match the Host')
+  for (const key of new Set(defaults)) {
+    if (key === 'none') continue
+    const button = radios.find(r => r.props.value === key)
+    button.props.onClick()
+    const bytes = readFileSync(new URL('../src/client/audio/' + key + '.mp3', import.meta.url))
+    ok(env.xhrUrls.at(-1) === 'data:audio/mpeg;base64,' + bytes.toString('base64'), key + ' plays the packaged clip')
+  }
+  ok(env.bufferPlays.length === 4, 'all four clips use the Web Audio path')
 
   const ranges = env.created.filter((n) => n.type === 'input' && n.props.type === 'range' && n.props['aria-label'] !== '全局音量')
   ok(ranges.length === 8, 'renders eight independent event volume sliders')
@@ -1259,7 +1279,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   env.exportsObj.apply(env.ctx)
   env.renderUI()
   const radios = env.created.filter((n) => n.type === 'input' && n.props.type === 'radio')
-  ok(radios.length === 56, 'Radio.Button groups still render with local values')
+  ok(radios.length === 88, 'Radio.Button groups still render with local values')
   ok(radios[6].props.checked === true, 'completion 本地文件 Radio.Button is checked for an audio: value')
   const audioInputs = env.created.filter((n) => n.type === 'input' && n.props.type === 'file' && n.props.accept === 'audio/*')
   ok(audioInputs.length === 2, 'file pickers appear below events with a local file selected')
@@ -1295,7 +1315,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   const env = makeEnv(undefined)
   env.exportsObj.apply(env.ctx)
   const productKeys = [
-    'sound.ding', 'sound.chime', 'sound.bell', 'sound.complete', 'sound.success', 'sound.none', 'sound.local',
+    'sound.finished', 'sound.attention', 'sound.ding', 'sound.chime', 'sound.bell', 'sound.complete', 'sound.success', 'sound.none', 'sound.local',
     'event.queued', 'event.stopped', 'event.approval', 'event.question', 'event.planReview', 'event.goalBlocked', 'event.failure',
     'file.embeddedAudio', 'file.noneSelected', 'file.replace', 'file.choose', 'file.clickToPlay',
     'status.configUnavailable', 'section.title', 'tab.mainAgent', 'tab.subagents', 'subagent.ignoreEvents',
@@ -1328,14 +1348,16 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   ok(env.languages.get('PTbr') === borrowedPt && env.languages.get('ES') === borrowedEs, 'disposing the plugin does not remove borrowed locale registrations')
 }
 {
-  // subagent tab shows its own row set including stopped
-  const env = makeEnv(undefined)
+  // Newly installed clients start with every subagent row muted.
+  const env = makeClient(undefined)
   env.exportsObj.apply(env.ctx)
   env.renderUI()
   const subagentTab = env.created.find((n) => n.type === 'button' && n.props.role === 'tab' && n.children[0] === '子代理')
   subagentTab.props.onClick()
   env.rerenderUI()
   const groups = env.created.filter((n) => n.props && n.props.role === 'radiogroup')
+  const checked = env.created.filter(n => n.type === 'input' && n.props.type === 'radio' && n.props.checked)
+  ok(checked.length === 7 && checked.every(n => n.props.value === 'none'), 'all seven subagent sounds default to mute')
   ok(groups.length === 7 && groups[0].props['data-kind'] === 'subagent-completion' && groups[1].props['data-kind'] === 'subagent-stopped',
     'subagent tab renders seven rows including subagent-stopped')
   ok(!groups.some((g) => g.props['data-kind'] === 'subagent-queued'),

@@ -172,27 +172,29 @@ if (typeof document !== 'undefined') {
 }
 
 /* ---------------- 配置存储（localStorage 后端，兼容 settingsScope 外形） ---------------- */
-var BUILTIN_KEYS = ['ding', 'chime', 'bell', 'complete', 'success', 'none']
+declare const __NOTIFICATIONS__: Readonly<Record<string, string>>
+const notifications = new Map(Object.entries(__NOTIFICATIONS__))
+var BUILTIN_KEYS = [...notifications.keys(), 'ding', 'chime', 'bell', 'complete', 'success', 'none']
 
 /**
  * 事件种类 → 配置字段 / 默认声音 / 设置页文案的唯一来源。
  * 其余映射表（主 agent、子代理、localFiles 键）全部由它派生，新增事件只改这里。
  * defaultSound：主 agent 通道默认；subagentDefault：子代理通道默认
- * （完成与用户停止默认静音，其余事件可单独配置）。
+ * （子代理默认静音，其余事件可单独配置）。
  * mainOnly：只有人类输入才有意义的事件（如「排队中」），不出现在子代理通道。
  */
 var EVENT_TABLE = [
   {
     kind: 'completion',
     labelKey: 'sound.complete',
-    defaultSound: 'chime',
+    defaultSound: 'finished',
     subagentDefault: 'none',
   },
   // 正常结束但队列里还有人类消息：替换完成音，单独一个声音/音量
   {
     kind: 'queued',
     labelKey: 'event.queued',
-    defaultSound: 'ding',
+    defaultSound: 'queued',
     mainOnly: true,
   },
   {
@@ -204,32 +206,32 @@ var EVENT_TABLE = [
   {
     kind: 'approval',
     labelKey: 'event.approval',
-    defaultSound: 'ding',
-    subagentDefault: 'ding',
+    defaultSound: 'attention',
+    subagentDefault: 'none',
   },
   {
     kind: 'question',
     labelKey: 'event.question',
-    defaultSound: 'ding',
-    subagentDefault: 'ding',
+    defaultSound: 'attention',
+    subagentDefault: 'none',
   },
   {
     kind: 'plan-review',
     labelKey: 'event.planReview',
-    defaultSound: 'ding',
-    subagentDefault: 'ding',
+    defaultSound: 'attention',
+    subagentDefault: 'none',
   },
   {
     kind: 'goal-blocked',
     labelKey: 'event.goalBlocked',
-    defaultSound: 'ding',
-    subagentDefault: 'bell',
+    defaultSound: 'attention',
+    subagentDefault: 'none',
   },
   {
     kind: 'failure',
     labelKey: 'event.failure',
-    defaultSound: 'bell',
-    subagentDefault: 'bell',
+    defaultSound: 'failed',
+    subagentDefault: 'none',
   },
 ]
 
@@ -1102,7 +1104,9 @@ function playSound(
   // 实际音量为 0 即静音：不排程任何节点。合成音的增益包络走指数斜坡，
   // 目标值不能为 0（真实浏览器里 exponentialRampToValueAtTime(0) 会抛 RangeError）
   if (volume <= 0) return
-  if (key.indexOf('data:') === 0) playCustom(key, volume)
+  const clip = notifications.get(key)
+  if (clip) playCustom(clip, volume)
+  else if (key.indexOf('data:') === 0) playCustom(key, volume)
   else if (key.indexOf('audio:') === 0) playAudioRef(key.slice(6), volume)
   else playBuiltin(key, volume)
 }
@@ -1685,6 +1689,8 @@ function useSnapshot<T>(source: Snapshot<T>): T {
 var LOCALE_NS = 'dsh-sound'
 var DICTS = {
   zh: {
+    'sound.finished': '任务结束',
+    'sound.attention': '待处理',
     'sound.ding': '叮咚',
     'sound.chime': '风铃',
     'sound.bell': '铃铛',
@@ -1717,6 +1723,8 @@ var DICTS = {
     'control.play': '播放',
   },
   en: {
+    'sound.finished': 'Finished',
+    'sound.attention': 'Attention',
     'sound.ding': 'Ding-dong',
     'sound.chime': 'Chime',
     'sound.bell': 'Bell',
@@ -1749,6 +1757,8 @@ var DICTS = {
     'control.play': 'Play',
   },
   'pt-BR': {
+    'sound.finished': 'Finalizado',
+    'sound.attention': 'Atenção',
     'sound.ding': 'Ding-dong',
     'sound.chime': 'Carrilhão',
     'sound.bell': 'Sino',
@@ -1782,6 +1792,8 @@ var DICTS = {
     'control.play': 'Reproduzir',
   },
   es: {
+    'sound.finished': 'Finalizado',
+    'sound.attention': 'Atención',
     'sound.ding': 'Timbre',
     'sound.chime': 'Campanilla',
     'sound.bell': 'Campana',
@@ -1824,6 +1836,10 @@ var SOUND_OPTIONS = [
   { key: 'success', labelKey: 'sound.success' },
   { key: 'none', labelKey: 'sound.none' },
   { key: 'local', labelKey: 'sound.local' },
+  { key: 'finished', labelKey: 'sound.finished' },
+  { key: 'queued', labelKey: 'event.queued' },
+  { key: 'attention', labelKey: 'sound.attention' },
+  { key: 'failed', labelKey: 'event.failure' },
 ]
 
 function isLocalValue(value: unknown) {
@@ -1945,7 +1961,7 @@ function LocalFileRow(props: {
   )
 }
 
-/** Radio.Group + Radio.Button：七个分段按钮始终可见，点选即播。 */
+/** Radio.Group + Radio.Button：分段按钮始终可见，点选即播。 */
 function SoundRadioGroup(props: {
   kind: string
   soundKey: string

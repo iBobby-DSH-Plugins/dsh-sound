@@ -10,21 +10,21 @@
 
 | 事件 | 检测来源（DSH 0.3.0-rc.1 客户端事件面） | 默认声音 |
 |---|---|---|
-| 回答完成 | 已保留会话的 `turn/end` 且 `reason.kind === 'completed'`；其他会话看列表行 `running` 由 true 变 false | 风铃 |
-| 排队续跑 | 同上，且 agent 的 `inbox` 投影里仍有**人类**排队消息（`next-turn` / `next-step`） | 叮咚 |
+| 回答完成 | 已保留会话的 `turn/end` 且 `reason.kind === 'completed'`；其他会话看列表行 `running` 由 true 变 false | 任务结束 |
+| 排队续跑 | 同上，且 agent 的 `inbox` 投影里仍有**人类**排队消息（`next-turn` / `next-step`） | 排队续跑 |
 | 用户停止 | `turn/end` 且 `reason.kind === 'aborted'`（`user` / `parent` / `disposed` / `legacy`） | 静音 |
-| 审批请求 | `uiSession.pendingInteractions` 的 `pendingInteraction.kind === 'approval'` | 叮咚 |
-| 用户提问 | `pendingInteraction.kind === 'question'` | 叮咚 |
-| 计划评审 | `pendingInteraction.kind === 'plan-review'` | 叮咚 |
-| 目标受阻 | 列表行 goal 投影的 `phase` 进入 `blocked` | 叮咚 |
-| 失败 | `turn/end` 的 `error` / `interrupted` / `aborted(hook)`；`api-session/error` | 铃铛 |
+| 审批请求 | `uiSession.pendingInteractions` 的 `pendingInteraction.kind === 'approval'` | 待处理 |
+| 用户提问 | `pendingInteraction.kind === 'question'` | 待处理 |
+| 计划评审 | `pendingInteraction.kind === 'plan-review'` | 待处理 |
+| 目标受阻 | 列表行 goal 投影的 `phase` 进入 `blocked` | 待处理 |
+| 失败 | `turn/end` 的 `error` / `interrupted` / `aborted(hook)`；`api-session/error` | 失败 |
 
 - **完成事件**受「当前会话不响铃」限制（按列表行 `retainedBy.mainView` 判定当前会话）；
   **注意事件**（审批/提问/计划评审/目标受阻/失败）始终响铃。
 - **排队续跑**用来区分「回合边界」和「真的做完了」：`completed` 时如果 `inbox` 投影里还有
   人类输入，宿主会在 `turn/end` 之后立刻开下一回合（`agent-loop` 的
   `if (!this.inbox.hasPending) return false`），所以这时不再用完成音，改播单独的「排队续跑」
-  音（`queuedSound` / `queuedVolume`，默认叮咚）。只认人类输入（`source.kind === 'user'`），
+  音（`queuedSound` / `queuedVolume`，默认排队续跑）。只认人类输入（`source.kind === 'user'`），
   目标续跑 / 子代理回填等系统消息不算；`error` / `aborted` 等其它结束原因不受影响，
   失败音与用户停止音照旧。队列状态按 `agent/inbox/spliced` 事件（与 `turn/end` 同一条有序
   日志）维护，并用 `Session.projections` 的 `inbox` 投影建基线。
@@ -57,7 +57,7 @@
   不受子代理静音或「忽略子代理事件」设置影响。
 
 设置面板新增**子代理事件**分区：七个事件行（声音来源与音量控件与主事件一致），
-外加一个「忽略子代理事件」总开关。子代理完成与停止默认静音，其余事件可单独配置，
+外加一个「忽略子代理事件」总开关。子代理七类事件均默认静音，可单独配置，
 主 agent 事件行为不变。「排队续跑」只属于人类输入，没有子代理行——子代理会话里的排队
 来自父代理而不是人。两个 Tab 共用上方的全局音量。
 
@@ -65,6 +65,7 @@
 
 设置面板里每类事件用 **Radio.Group + Radio.Button** 选择声音：
 
+- **内置录音** — 任务结束、排队续跑、待处理、失败。已有选择和导入的文件保持不变。
 - **内置合成音** — 叮咚 / 风铃 / 铃铛 / 完成 / 成功，Web Audio 实时合成，无需音频文件；
 - **静音** — 该事件不响；
 - **本地文件** — 选择任意 MP3/WAV 等文件；选中后**该事件行下方会出现文件选择**。
@@ -88,7 +89,7 @@
   `data:` URL / `audio:<id>`）与 `completionVolume` … `failureVolume`（0–1，含
   `queuedVolume`）；子代理通道另有对应的 `subagentCompletionSound` …
   `subagentFailureSound` 与 `subagentCompletionVolume` … `subagentFailureVolume`
-  （七个事件，完成与停止默认 `none`；没有 `subagentQueued*`）。
+  （七个事件，均默认 `none`；没有 `subagentQueued*`）。
   `localFiles` 记住每类事件（`completion` … 与 `subagent-completion` …）上次选的
   本地文件，切到内置音再切回时不丢。
 - **旧配置自动迁移**：0.2.0 的 `defaultSound` 迁为 `completionSound`；0.4.x 配置缺少的

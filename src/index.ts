@@ -11,15 +11,15 @@
  *   ignoreSubagent: boolean       // 忽略全部子代理（subagent）事件
  *   masterVolume: number          // 全局音量 0..1，与每类事件音量相乘（默认 1）
  *   completionSound: string       // 完成铃声（回合结束）
- *   queuedSound: string           // 正常结束但队列里还有人类消息（默认 ding，主 agent 专属）
+ *   queuedSound: string           // 正常结束但队列里还有人类消息（默认 queued，主 agent 专属）
  *   stoppedSound: string          // 用户主动停止（默认 none，可单独配置）
  *   approvalSound / questionSound / planReviewSound /
  *   goalBlockedSound / failureSound: string   // 五类注意事件专属声音
  *   completionVolume / queuedVolume / approvalVolume / ... : number  // 每类事件独立音量 0..1
- *   subagentCompletionSound / ... / subagentFailureSound: string  // 子代理六类事件声音（默认 none）
- *   subagentCompletionVolume / ... / subagentFailureVolume: number // 子代理六类事件独立音量 0..1
+ *   subagentCompletionSound / ... / subagentFailureSound: string  // 子代理七类事件声音（默认 none）
+ *   subagentCompletionVolume / ... / subagentFailureVolume: number // 子代理七类事件独立音量 0..1
  * }
- * 声音值：内置键（ding|chime|bell|complete|success|none）、'local'（本地文件待选）、
+ * 声音值：内置键（finished|queued|attention|failed|ding|chime|bell|complete|success|none）、'local'（本地文件待选）、
  * 'data:…'（内嵌数据 URL）、'audio:<id>'（IndexedDB 音频库引用）。
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -35,14 +35,14 @@ export const Config: z<NotifySoundConfig> = z.object({
   quietCurrent: z.boolean().default(false),
   ignoreSubagent: z.boolean().default(false),
   masterVolume: z.number().min(0).max(1).default(1),
-  completionSound: z.string().default('chime'),
-  queuedSound: z.string().default('ding'),
+  completionSound: z.string().default('finished'),
+  queuedSound: z.string().default('queued'),
   stoppedSound: z.string().default('none'),
-  approvalSound: z.string().default('ding'),
-  questionSound: z.string().default('ding'),
-  planReviewSound: z.string().default('ding'),
-  goalBlockedSound: z.string().default('ding'),
-  failureSound: z.string().default('bell'),
+  approvalSound: z.string().default('attention'),
+  questionSound: z.string().default('attention'),
+  planReviewSound: z.string().default('attention'),
+  goalBlockedSound: z.string().default('attention'),
+  failureSound: z.string().default('failed'),
   completionVolume: z.number().min(0).max(1).default(1),
   queuedVolume: z.number().min(0).max(1).default(1),
   stoppedVolume: z.number().min(0).max(1).default(1),
@@ -53,11 +53,11 @@ export const Config: z<NotifySoundConfig> = z.object({
   failureVolume: z.number().min(0).max(1).default(1),
   subagentCompletionSound: z.string().default('none'),
   subagentStoppedSound: z.string().default('none'),
-  subagentApprovalSound: z.string().default('ding'),
-  subagentQuestionSound: z.string().default('ding'),
-  subagentPlanReviewSound: z.string().default('ding'),
-  subagentGoalBlockedSound: z.string().default('bell'),
-  subagentFailureSound: z.string().default('bell'),
+  subagentApprovalSound: z.string().default('none'),
+  subagentQuestionSound: z.string().default('none'),
+  subagentPlanReviewSound: z.string().default('none'),
+  subagentGoalBlockedSound: z.string().default('none'),
+  subagentFailureSound: z.string().default('none'),
   subagentCompletionVolume: z.number().min(0).max(1).default(1),
   subagentStoppedVolume: z.number().min(0).max(1).default(1),
   subagentApprovalVolume: z.number().min(0).max(1).default(1),

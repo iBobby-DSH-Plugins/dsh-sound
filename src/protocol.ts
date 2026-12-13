@@ -9,7 +9,7 @@ export interface NotifySoundConfig {
   masterVolume: number
   /** 完成铃声（会话回合结束 / 后台任务完成） */
   completionSound: string
-  /** 正常结束但队列里还有人类消息时的声音（主 agent 专属，默认 ding） */
+  /** 正常结束但队列里还有人类消息时的声音（主 agent 专属，默认 queued） */
   queuedSound: string
   /** 用户主动停止（用户取消 / 父代理取消等）声音，默认 none */
   stoppedSound: string
