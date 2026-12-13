@@ -8,11 +8,11 @@
 
 ## 兼容性
 
-已验证：DSH 0.2.2-rc.2（源码、自动化及隔离 Web 检查）。试听和会话完成均观察到 Web Audio 播放节点。尚未完成 Desktop、硬件声音听感及其他事件声音的真实界面实测。
+已验证：DSH 0.3.0-rc.1（源码与自动化检查）；尚未完成 Desktop 实测。
 
 ## 安装
 
-需要 DSH、Node.js `>=20`，以及 DSH 插件安装所需的 pnpm。仓库已包含运行文件，无需构建。
+需要 DSH、Node.js `^24.22.3 || >=26.13.1`，以及 DSH 插件安装所需的 pnpm。仓库已包含运行文件，无需构建。
 
 ```sh
 git clone https://github.com/iBobby-DSH-Plugins/dsh-sound.git

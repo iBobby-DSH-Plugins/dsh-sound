@@ -8,12 +8,12 @@
 
 每类事件**各自配置声音与音量**（0–100%）：
 
-| 事件 | 检测来源（DSH 0.2.x 客户端事件面） | 默认声音 |
+| 事件 | 检测来源（DSH 0.3.0-rc.1 客户端事件面） | 默认声音 |
 |---|---|---|
 | 回答完成 | 已保留会话的 `turn/end` 且 `reason.kind === 'completed'`；其他会话看列表行 `running` 由 true 变 false | 风铃 |
 | 排队续跑 | 同上，且 agent 的 `inbox` 投影里仍有**人类**排队消息（`next-turn` / `next-step`） | 叮咚 |
 | 用户停止 | `turn/end` 且 `reason.kind === 'aborted'`（`user` / `parent` / `disposed` / `legacy`） | 静音 |
-| 审批请求 | `uiSession.sessionStatus` 的 `pendingInteraction.kind === 'approval'` | 叮咚 |
+| 审批请求 | `uiSession.pendingInteractions` 的 `pendingInteraction.kind === 'approval'` | 叮咚 |
 | 用户提问 | `pendingInteraction.kind === 'question'` | 叮咚 |
 | 计划评审 | `pendingInteraction.kind === 'plan-review'` | 叮咚 |
 | 目标受阻 | 列表行 goal 投影的 `phase` 进入 `blocked` | 叮咚 |
@@ -30,12 +30,11 @@
   日志）维护，并用 `Session.projections` 的 `inbox` 投影建基线。
 - **用户停止**不再借用失败音：它是独立事件，默认静音；想听提示可单独给它配声音。
   `blocked` / `max-tokens` / `forked` 不响。内部 `parent` / `disposed` 取消使用可配置的停止音，默认静音。
-- 需要人介入的状态来自 `uiSession.sessionStatus` 的 `pendingInteraction`，以请求 `key`
+- 需要人介入的状态按会话 ID 直接从 `uiSession.pendingInteractions` 读取，以请求 `key`
   判定「新请求」：刷新恢复、重连回放同一请求都不重复响，回答后新请求照常响。
 - 回合结束原因只对**已保留（打开着）的会话**可见（`SessionBinding.eventSource` 的
-  `turn/end`）；后台未打开的会话只有 `running` 事实可用，按完成处理。这是 DSH 0.2.x
-  取消全局会话事件流之后的平台边界。
-- 0.2.x 已无 `session/jobs` 帧：一次性子代理任务改由其**子会话**的 `running` / `turn/end`
+  `turn/end`）；后台未打开的会话只有 `running` 事实可用，按完成处理。DSH 0.3.0-rc.1 不提供全局会话事件流。
+- 0.3.0-rc.1 已无 `session/jobs` 帧：一次性子代理任务改由其**子会话**的 `running` / `turn/end`
   归入子代理通道。
 - **多标签页**：同时打开多个标签页时同一次事件只响一声（BroadcastChannel 决胜）；
   单标签页立即播放，不做 40ms 握手。
@@ -106,8 +105,8 @@
 
 **兼容范围**
 
-- Node.js `>=20`；包兼容声明仍以 `package.json` 为准。
-- DSH `0.2.2-rc.2` 已做源码合同核对和自动化验证；隔离 Web 中的试听和会话完成均产生 Web Audio 播放节点。其他事件声音的真实界面路径、硬件声音听感和 Desktop 仍未实测。开放 peer 范围及旧 manifest 声明不代表验证过所有宿主版本。
+- Node.js `^24.22.3 || >=26.13.1`；包兼容声明仍以 `package.json` 为准。
+- 已验证：DSH 0.3.0-rc.1（源码与自动化检查）；尚未完成 Desktop 实测。
 
 **依赖**
 

@@ -42,10 +42,7 @@ interface Pending {
   key?: string
   review?: unknown
 }
-interface Status {
-  pendingInteraction?: Pending
-}
-type StatusMap = Map<string, Status> | Record<string, Status>
+type PendingMap = ReadonlyMap<string, Pending>
 interface EndReason {
   kind: string
   reason?: { kind: string }
@@ -67,7 +64,7 @@ interface ClientContext {
     list?: Snapshot<ListSnapshot>
     binding?(id: string): Binding | undefined
   }
-  uiSession?: { sessionStatus?: Snapshot<StatusMap> }
+  uiSession?: { pendingInteractions?: Snapshot<PendingMap> }
   remote: { $on(name: string, fn: (sid: string) => void): Stop }
   inject(keys: string[], fn: (ctx: ClientContext) => void): unknown
   effect(fn: () => unknown, label?: string): unknown
@@ -1206,15 +1203,15 @@ function configOf(snapshot: ConfigSnapshot | undefined) {
   return snapshot.value
 }
 
-/* ---------------- 事件检测（DSH 0.2.x 客户端事件面） ----------------
+/* ---------------- 事件检测（DSH 0.3.0-rc.1 客户端事件面） ----------------
  * 0.1.5 的 connection.api.events.mux / events.host 与 approval/requested、
- * question/requested、session/jobs 帧在 0.2.x 已全部移除，浏览器侧改为：
- *   1. 需要人介入：ctx.uiSession.sessionStatus 按会话发布的 pendingInteraction
+ * question/requested、session/jobs 帧在 0.3.0-rc.1 已全部移除，浏览器侧改为：
+ *   1. 需要人介入：ctx.uiSession.pendingInteractions 按会话发布的请求
  *      （kind = approval | question | plan-review，带稳定 key）。以 key 判定
  *      「新请求」，刷新恢复与重连回放不重响。
  *   2. 回合结束：对已保留（binding）的会话读 eventSource 的 turn/end 原因，
  *      区分完成 / 失败 / 用户停止；未保留的会话只剩 running 变化，按完成处理
- *      （0.2.x 客户端不再提供全局会话事件流）。
+ *      （0.3.0-rc.1 客户端不再提供全局会话事件流）。
  *   3. 回合外失败：Remote 事件 api-session/error。
  *   4. 目标受阻：sessions.list 的 goal 投影 phase。
  *
@@ -1251,24 +1248,6 @@ function turnEndSoundKind(reason: EndReason | undefined) {
   return ''
 }
 
-/** 遍历 sessionStatus（Map 或普通对象）快照。 */
-function eachSessionStatus(
-  snapshot: StatusMap | undefined,
-  visit: (sid: string, status: Status) => void,
-) {
-  if (!snapshot || typeof snapshot !== 'object') return
-  if ('forEach' in snapshot && typeof snapshot.forEach === 'function') {
-    snapshot.forEach(function (value, id) {
-      visit(id, value)
-    })
-    return
-  }
-  for (var id in snapshot) {
-    if (Object.prototype.hasOwnProperty.call(snapshot, id))
-      visit(id, (snapshot as Record<string, Status>)[id])
-  }
-}
-
 /**
  * 事件检测装配：所有来源都先建基线、之后只响新增，因此刷新恢复、重连回放、
  * 打开历史会话都不会补响。
@@ -1284,7 +1263,7 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
   var classified = new Set<string>() // 本次回合结束已由 turn/end 判定（抑制 running 兜底）
   var statusSeeded = false
   var listSeeded = false
-  var statusSource: Snapshot<StatusMap> | null = null // uiSession.sessionStatus，由可选注入填充
+  var statusSource: Snapshot<PendingMap> | null = null // uiSession.pendingInteractions，由可选注入填充
 
   function cfgNow() {
     return configOf(store.getSnapshot())
@@ -1311,7 +1290,7 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
   }
 
   /**
-   * 当前正在查看的会话：0.2.x 的列表快照没有 current 字段，
+   * 当前正在查看的会话：0.3.0-rc.1 的列表快照没有 current 字段，
    * 由列表行的 retainedBy.mainView（主视图持有引用）反推。
    */
   function currentSessionId() {
@@ -1519,16 +1498,14 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
     if (disposed) return
     syncBindings()
     var cfg = cfgNow()
-    var snapshot
+    let snapshot: PendingMap | undefined
     try {
       snapshot = statusSource ? statusSource.getSnapshot() : undefined
     } catch (err) {
       snapshot = undefined
     }
-    var present: Record<string, boolean> = {}
-    eachSessionStatus(snapshot, function (sid, status) {
-      present[sid] = true
-      var pending = status && status.pendingInteraction
+    if (!snapshot) return
+    snapshot.forEach(function (pending, sid) {
       var key = pending
         ? typeof pending.key === 'string'
           ? pending.key
@@ -1548,7 +1525,7 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
       else prevPending.delete(sid)
     })
     prevPending.forEach(function (key, sid) {
-      if (!present[sid]) prevPending.delete(sid)
+      if (!snapshot.has(sid)) prevPending.delete(sid)
     })
     statusSeeded = true
   }
@@ -1615,14 +1592,19 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
   // 2) 需要人介入：uiSession 的会话状态投影（可选服务）
   ctx.inject(['uiSession'], function (sctx) {
     if (disposed) return
-    var status = sctx.uiSession && sctx.uiSession.sessionStatus
+    const status = sctx.uiSession && sctx.uiSession.pendingInteractions
     if (!status || typeof status.subscribe !== 'function') return
-    statusSource = status
-    subscribe(status, function () {
-      if (disposed) return
+    sctx.effect(() => {
+      statusSource = status
+      statusSeeded = false
+      prevPending.clear()
+      const unsubscribe = status.subscribe(onStatusChange)
       onStatusChange()
-    })
-    onStatusChange()
+      return () => {
+        unsubscribe()
+        if (statusSource === status) statusSource = null
+      }
+    }, 'dsh-sound: pending interactions')
   })
 
   // 3) 回合外失败：Remote 事件（可选服务；非 answer peer 会拒绝订阅）

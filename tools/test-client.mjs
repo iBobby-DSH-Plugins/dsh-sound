@@ -1,7 +1,7 @@
 // Client-half behavioral test for dsh-sound (run with: node tools/test-client.mjs)
-// Models the DSH 0.2.1 client event surface:
+// Models the DSH 0.3.0-rc.1 client event surface:
 //   - ctx.sessions.list (running / retainedBy / projectionValues / subagent rows)
-//   - ctx.uiSession.sessionStatus (pendingInteraction: approval | question | plan-review)
+//   - ctx.uiSession.pendingInteractions (pendingInteraction: approval | question | plan-review)
 //   - ctx.sessions.binding(id).eventSource (live turn/end reason)
 //   - ctx.remote.$on('api-session/error')
 // Audio is observed through a fake AudioContext (oscillator frequency capture);
@@ -209,10 +209,8 @@ function makeEnv(seededConfig, options) {
   const listSubs = new Set()
   const notifyList = () => { for (const fn of [...listSubs]) fn() }
 
-  // ---- uiSession.sessionStatus double (Map, like 0.2.x) ----
-  const statusMap = new Map([
-    ['s1', { running: false, pendingInteraction: undefined, completionUnread: false }],
-  ])
+  // ---- uiSession.pendingInteractions double (Map keyed by session) ----
+  const statusMap = new Map()
   const statusSubs = new Set()
   const notifyStatus = () => { for (const fn of [...statusSubs]) fn() }
 
@@ -222,7 +220,7 @@ function makeEnv(seededConfig, options) {
   // ---- forwarded Remote events ----
   const remoteListeners = new Map()
   const uiSession = {
-    sessionStatus: {
+    pendingInteractions: {
       getSnapshot: () => statusMap,
       subscribe: (fn) => { statusSubs.add(fn); return () => statusSubs.delete(fn) },
     },
@@ -264,6 +262,7 @@ function makeEnv(seededConfig, options) {
     subscribe: () => () => {},
   }
 
+  let mountInteractions
   const effectDisposers = []
   const ctx = {
     locale,
@@ -281,7 +280,15 @@ function makeEnv(seededConfig, options) {
         else if (dep === 'remote' && !options.withoutRemote) sctx.remote = remote
         else return
       }
-      cb(sctx)
+      if (deps.includes('uiSession')) {
+        mountInteractions = () => {
+          let cleanup
+          cb({ ...sctx, effect: fn => { cleanup = fn() } })
+          if (cleanup) effectDisposers.push(cleanup)
+          return cleanup
+        }
+        if (!options.delayInteractions) mountInteractions()
+      } else cb(sctx)
     },
     effect: (fn) => { effectDisposers.push(fn()) },
     slots: {
@@ -364,11 +371,11 @@ function makeEnv(seededConfig, options) {
     },
     // interaction helpers
     pending(id, kind, key, extra) {
-      statusMap.set(id, { running: false, completionUnread: false, pendingInteraction: Object.assign({ key, kind, sessionId: id }, extra) })
+      statusMap.set(id, Object.assign({ key, kind, sessionId: id }, extra))
       notifyStatus()
     },
     resolved(id) {
-      statusMap.set(id, { running: false, completionUnread: false, pendingInteraction: undefined })
+      statusMap.delete(id)
       notifyStatus()
     },
     emitRemote(event, ...args) {
@@ -402,6 +409,8 @@ function makeEnv(seededConfig, options) {
     getBroadcastClass: () => fakeWindow.BroadcastChannel,
     countOf: (pred) => created.filter(pred).length,
     statusMap,
+    mountInteractions: () => mountInteractions(),
+    statusCount: () => statusSubs.size,
   }
 }
 
@@ -464,9 +473,26 @@ function makeEnv(seededConfig, options) {
   ok(env.freqs.includes(FREQ.ding), 'unknown pending kind falls back to the question sound')
 }
 {
+  const env = makeEnv(undefined, { delayInteractions: true })
+  env.exportsObj.apply(env.ctx)
+  env.pending('s1', 'approval', 'early')
+  const release = env.mountInteractions()
+  ok(env.statusCount() === 1 && !env.freqs.length, 'late interaction source establishes a quiet baseline')
+  env.pending('s1', 'question', 'live')
+  ok(env.freqs.length > 0, 'events arrive without a separate session status service')
+  const before = env.freqs.length
+  release()
+  env.pending('s1', 'approval', 'during-reload')
+  ok(env.statusCount() === 0, 'the injected scope releases its interaction subscription')
+  env.mountInteractions()
+  ok(env.statusCount() === 1 && env.freqs.length === before, 'service replacement restores the baseline without replay')
+  env.dispose()
+  ok(env.statusCount() === 0, 'unload detaches the replacement source')
+}
+{
   // reload while a question is already open: baseline, no replay sound
   const env = makeEnv(undefined)
-  env.statusMap.set('s1', { running: false, pendingInteraction: { key: 'q1', kind: 'question', sessionId: 's1' } })
+  env.statusMap.set('s1', { key: 'q1', kind: 'question', sessionId: 's1' })
   env.exportsObj.apply(env.ctx)
   ok(env.getOscCount() === 0, 'question already pending at page load does not replay a sound')
   env.pending('s1', 'question', 'q2')

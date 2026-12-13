@@ -8,12 +8,12 @@
 
 Each event type has its **own sound and its own volume** (0–100%):
 
-| Event | Detection (DSH 0.2.x client surface) | Default sound |
+| Event | Detection (DSH 0.3.0-rc.1 client surface) | Default sound |
 |---|---|---|
 | Turn end | retained session `turn/end` with `reason.kind === 'completed'`; other sessions via list-row `running` true → false | Chime |
 | Queued follow-up | same, and the agent's `inbox` projection still holds **human** input (`next-turn` / `next-step`) | Ding |
 | User stop | `turn/end` with `reason.kind === 'aborted'` (`user` / `parent` / `disposed` / `legacy`) | Mute |
-| Approval request | `uiSession.sessionStatus` `pendingInteraction.kind === 'approval'` | Ding |
+| Approval request | `uiSession.pendingInteractions` `pendingInteraction.kind === 'approval'` | Ding |
 | User question | `pendingInteraction.kind === 'question'` | Ding |
 | Plan review | `pendingInteraction.kind === 'plan-review'` | Ding |
 | Goal blocked | list-row goal projection `phase` entering `blocked` | Ding |
@@ -33,13 +33,12 @@ Each event type has its **own sound and its own volume** (0–100%):
 - **User stop** no longer borrows the failure sound: it is its own event, silent by default,
   with its own sound/volume if you want an audible acknowledgement. `blocked` / `max-tokens` /
   `forked` stay silent. Internal `parent` / `disposed` cancellations use the configurable stop sound, which is silent by default.
-- Pending human interactions come from `uiSession.sessionStatus`; a request `key` defines
+- Pending human interactions come from `uiSession.pendingInteractions`; a request `key` defines
   “new request”, so refresh recovery and reconnect replay of the same pending request stay
   quiet while the next request rings as usual.
 - The turn-end reason is only available for **retained (open) sessions**
   (`SessionBinding.eventSource` `turn/end`); a background session that is not open exposes
-  only `running`, so it is treated as completed. That is the platform boundary after DSH
-  0.2.x removed the global session event stream.
+  only `running`, so it is treated as completed. DSH 0.3.0-rc.1 exposes no global session event stream.
 - `session/jobs` frames no longer exist: one-shot subagent tasks now reach the subagent
   channel through their child session's `running` / `turn/end`.
 - **Multiple tabs**: the same event rings only once (BroadcastChannel tie-break). A single
@@ -123,8 +122,8 @@ button appears when 本地文件 is selected.
 
 **Compatibility**
 
-- Node.js `>=20`; package compatibility declarations remain in `package.json`.
-- DSH `0.2.2-rc.2` has source-contract and automated checks. Isolated Web preview and session completion produced Web Audio playback nodes; other real-UI event sounds, hardware sound quality, and Desktop remain untested. The open peer ranges and older manifest declarations do not certify every host version.
+- Node.js `^24.22.3 || >=26.13.1`; package compatibility declarations remain in `package.json`.
+- Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
 
 **Dependencies**
 

@@ -8,11 +8,11 @@ This is the [iBobbyTS fork](https://github.com/iBobby-DSH-Plugins/dsh-sound) of 
 
 ## Compatibility
 
-Verified: DSH 0.2.2-rc.2 (source review, automated checks, and isolated Web checks). Preview and session completion both produced Web Audio playback nodes. Desktop, hardware sound quality, and the other event sounds have not been tested in the real UI.
+Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
 
 ## Install
 
-Requires DSH, Node.js `>=20`, and pnpm for DSH plugin installation. The repository already contains the runtime files and needs no build.
+Requires DSH, Node.js `^24.22.3 || >=26.13.1`, and pnpm for DSH plugin installation. The repository already contains the runtime files and needs no build.
 
 ```sh
 git clone https://github.com/iBobby-DSH-Plugins/dsh-sound.git
