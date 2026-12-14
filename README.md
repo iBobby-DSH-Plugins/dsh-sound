@@ -8,7 +8,7 @@ This is the [iBobbyTS fork](https://github.com/iBobby-DSH-Plugins/dsh-sound) of 
 
 ## Compatibility
 
-Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
+Verified with DSH 0.3.0-rc.2 through source review and automated checks. Desktop testing is pending.
 
 ## Install
 

@@ -8,7 +8,7 @@
 
 Each event type has its **own sound and its own volume** (0–100%):
 
-| Event | Detection (DSH 0.3.0-rc.1 client surface) | Default sound |
+| Event | Detection (DSH 0.3.0-rc.2 client surface) | Default sound |
 |---|---|---|
 | Turn end | retained session `turn/end` with `reason.kind === 'completed'`; other sessions via list-row `running` true → false | Finished |
 | Queued follow-up | same, and the agent's `inbox` projection still holds **human** input (`next-turn` / `next-step`) | Queued follow-up |
@@ -38,7 +38,7 @@ Each event type has its **own sound and its own volume** (0–100%):
   quiet while the next request rings as usual.
 - The turn-end reason is only available for **retained (open) sessions**
   (`SessionBinding.eventSource` `turn/end`); a background session that is not open exposes
-  only `running`, so it is treated as completed. DSH 0.3.0-rc.1 exposes no global session event stream.
+  only `running`, so it is treated as completed. DSH 0.3.0-rc.2 exposes no global session event stream.
 - `session/jobs` frames no longer exist: one-shot subagent tasks now reach the subagent
   channel through their child session's `running` / `turn/end`.
 - **Multiple tabs**: the same event rings only once (BroadcastChannel tie-break). A single
@@ -123,7 +123,7 @@ button appears when 本地文件 is selected.
 **Compatibility**
 
 - Node.js `^24.22.3 || >=26.13.1`; package compatibility declarations remain in `package.json`.
-- Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
+- Verified with DSH 0.3.0-rc.2 through source review and automated checks. Desktop testing is pending.
 
 **Dependencies**
 
