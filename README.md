@@ -10,6 +10,10 @@ This is the [iBobbyTS fork](https://github.com/iBobby-DSH-Plugins/dsh-sound) of 
 
 Verified with DSH 0.3.0-rc.2 through source review and automated checks. Desktop testing is pending.
 
+## Recording credits
+
+© All rights reserved by miHoYo. This unofficial plugin is independent of miHoYo and HoYoverse. The MIT license for the code excludes third-party recordings. See the [copyright notices and usage limits](NOTICE.md) for the four bundled sounds and their embedded copies.
+
 ## Install
 
 Requires DSH, Node.js `^24.22.3 || >=26.13.1`, and pnpm for DSH plugin installation. The repository already contains the runtime files and needs no build.
