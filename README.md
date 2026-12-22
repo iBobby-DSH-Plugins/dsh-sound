@@ -1,39 +1,29 @@
-# dsh-sound
+# 事件提示音
 
-English · [中文](README.zh.md)
+简体中文 · [English](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/README.en.md)
 
-Sound notifications for DSH Web UI and Desktop: turn completion, queued human follow-ups, stops, approvals, questions, plan reviews, blocked goals, and failures. Main and subagent channels have separate sounds and volumes; custom audio is stored in the browser.
+为完成、审批、提问、阻塞和失败设置不同的声音，主会话与子代理可分别调节。
 
-This is the [iBobbyTS fork](https://github.com/iBobby-DSH-Plugins/dsh-sound) of [AI-Galaxy-GPU/dsh-sound](https://github.com/AI-Galaxy-GPU/dsh-sound). Install this checkout to get the fork's changes; the upstream npm package does not include them.
+已验证 DSH 0.3.0-rc.4 的源码、自动化检查及隔离 Web 加载，尚未在该版 Desktop 实测。
 
-## Compatibility
+插件声明的 Node.js 版本范围 `^24.22.3 || >=26.13.1`
 
-Verified with DSH 0.3.0-rc.4 through source review and automated checks. Desktop testing is pending.
+## 安装与使用
 
-## Recording credits
+在 DSH Desktop 的「插件 → 添加插件 → Git 仓库」中粘贴以下地址，安装后完全退出并重新打开 DSH。
 
-© All rights reserved by miHoYo. This unofficial plugin is independent of miHoYo and HoYoverse. The MIT license for the code excludes third-party recordings. See the [copyright notices and usage limits](NOTICE.md) for the four bundled sounds and their embedded copies.
-
-## Install
-
-Requires DSH, Node.js `^24.22.3 || >=26.13.1`, and pnpm for DSH plugin installation. The repository already contains the runtime files and needs no build.
-
-```sh
-git clone https://github.com/iBobby-DSH-Plugins/dsh-sound.git
-cd dsh-sound
-dsh plugin --profile web add "$PWD"
+```text
+https://github.com/iBobby-DSH-Plugins/dsh-sound.git
 ```
 
-In Desktop, select this directory in the application's plugin manager; the application owns the `desktop` profile. Use a full directory path in Windows cmd. Restart the DSH Host and refresh the page. To update, update this checkout and add the same directory again in the same profile.
+在「设置 → 事件提示音」为任务完成选择声音，试听并调整音量。总音量同时影响两个通道和试听。
 
-## Use
+![提示音通道、事件与音量](https://raw.githubusercontent.com/iBobby-DSH-Plugins/dsh-sound/main/docs/images/channels.webp)
 
-Open Settings → Sound Notification. Choose a sound and volume for each event. The master volume slider at the top of the panel scales every sound — both channels and previews — on top of the per-event volumes; 0% silences all of them. The main panel has eight event rows; the subagent panel has seven and an ignore-all switch. The main channel uses four bundled recordings. Stop and all subagent sounds default to mute. Ordinary forks use the main channel; only explicit subagent sessions use the subagent channel.
+自定义音频和设置保存在当前浏览器，换设备时可以导出再导入。听不到声音时先点击试听，检查自动播放权限。
 
-Audio files live in IndexedDB and settings in localStorage. Browser autoplay restrictions may prevent playback; choosing a sound previews it. Import/export settings to transfer custom audio and preferences.
+[事件与存储](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/docs/events-and-storage.md)
 
-## Documentation
+## 来源与许可
 
-- [Events, settings, storage, and compatibility](docs/events-and-storage.md)
-- [Development](docs/development.md) · [Development rules](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/AGENTS.md)
-- [History](CHANGELOG.md) · [MIT license](LICENSE)
+[AI-Galaxy-GPU/dsh-sound](https://github.com/AI-Galaxy-GPU/dsh-sound) · 代码采用 [MIT](LICENSE)。第三方录音不在许可范围内，详见[音频署名](https://github.com/iBobby-DSH-Plugins/dsh-sound/blob/main/NOTICE.md)。© 米哈游版权所有。非官方项目。
