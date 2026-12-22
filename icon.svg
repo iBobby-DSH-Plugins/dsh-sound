@@ -1,8 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Notification sound: a bell flanked by sound arcs -->
-  <circle cx="32" cy="9" r="2.6" fill="#247bbf"/>
-  <path d="M32 13c-5 0-9 4-9 9v8c0 3.6-1.7 6.6-4.5 8.5h27C43.7 36.6 42 33.6 42 30v-8c0-5-4-9-9-9z" fill="#247bbf"/>
-  <circle cx="32" cy="44" r="3.6" fill="#247bbf"/>
-  <path d="M13 21a9 9 0 0 0 0 18" fill="none" stroke="#5aa1d8" stroke-width="3" stroke-linecap="round"/>
-  <path d="M51 21a9 9 0 0 1 0 18" fill="none" stroke="#5aa1d8" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="tile" x2=".65" y2="1">
+      <stop stop-color="#ffb03c"/>
+      <stop offset="1" stop-color="#de5420"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="34" height="34" rx="9" fill="url(#tile)"/>
+  <g fill="none" stroke="white" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 22q3-2 3-7a8 8 0 1 1 16 0q0 5 3 7Z M15 26q3 4 6 0M18 6v1"/>
+  </g>
 </svg>

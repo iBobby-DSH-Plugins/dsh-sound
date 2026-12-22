@@ -127,7 +127,7 @@ for (const file of localeFiles) {
 ok(manifest.exports?.['./locale/*.json'] === './locale/*.json', 'exports expose locale/*.json to the Harness reader')
 ok(manifest.files.includes('locale/*.json'), 'published package ships locale/*.json')
 ok(meta.en !== undefined && meta.en.title !== manifest.name, 'English title is a display name, not the package name')
-ok(meta.zh !== undefined && meta.zh.title === '通知音效', 'Chinese title matches the settings section')
+ok(meta.zh !== undefined && meta.zh.title === '事件提示音', 'Chinese title matches the settings section')
 ok(meta['pt-br'] !== undefined && meta['pt-br'].title === 'Som de notificação', 'Portuguese title present')
 ok(meta.es !== undefined && meta.es.title === 'Sonido de notificación', 'Spanish title present')
 

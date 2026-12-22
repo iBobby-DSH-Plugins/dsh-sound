@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Notification Sound",
+    "title": "Notification Sounds",
     "description": "Per-event sounds for turn completion, user stop, approval, question, plan review, goal blocked and failure, each with its own sound and volume, plus a separate subagent channel."
   }
 }
