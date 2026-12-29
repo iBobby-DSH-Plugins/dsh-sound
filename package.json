@@ -1,6 +1,6 @@
 {
   "name": "@ai-galaxy/dsh-sound",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "DeepSeek Harness plugin: per-event task-completion, user-stop, approval, question, plan-review, goal-blocked and failure sounds, each with its own sound and volume, plus a separate subagent channel (Web UI)",
   "icon": "icon.svg",
   "license": "MIT",
