@@ -314,7 +314,10 @@ function makeClient(seededConfig, options) {
     },
     effect: (fn) => { effectDisposers.push(fn()) },
     slots: {
-      inject: (name, cb) => { slotReg = { name, registration: cb() } },
+      inject: (name, cb) => {
+        if (name.startsWith('settings.')) throw Error('Unexpected global settings slot: ' + name)
+        slotReg = { name, registration: cb() }
+      },
       register: (opts, comp) => ({ opts, comp }),
     },
   }
@@ -447,9 +450,9 @@ function makeClient(seededConfig, options) {
   ok(env.exportsObj.inject.includes('locale') && env.exportsObj.inject.includes('slots'), 'client inject includes locale and slots')
   env.exportsObj.apply(env.ctx)
   const slotReg = env.getSlotReg()
-  ok(slotReg && slotReg.name === 'settings.section', 'registered into settings.section slot')
-  ok(slotReg.registration.opts.id === 'dsh-sound', 'section id dsh-sound')
-  ok(typeof slotReg.registration.opts.label === 'function' && typeof slotReg.registration.opts.label() === 'string', 'section label thunk')
+  ok(slotReg && slotReg.name === 'plugins.bundle.config', 'injects the bundle settings slot')
+  ok(slotReg.registration.opts.name === slotReg.name && slotReg.registration.opts.key === '@ai-galaxy/dsh-sound',
+    'registers the settings page under the scoped package name')
   ok(env.getEffectDisposers().some((d) => typeof d === 'function'), 'detection disposer registered')
   ok(env.remoteEvents().indexOf('user-questions/request') < 0 && env.remoteEvents().indexOf('approval/request') < 0,
     'does not subscribe to the answerer waterflows (registration order would starve a late listener)')
@@ -1235,6 +1238,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   env.renderUI()
   const isMaster = (n) => n.type === 'input' && n.props.type === 'range' && n.props['aria-label'] === '全局音量'
   const master = env.created.find(isMaster)
+  ok(!env.created.some(n => n.type === 'h2'), 'the plugin manager owns the page heading')
   ok(!!master, 'renders the 全局音量 slider')
   ok(master.props.min === 0 && master.props.max === 100 && master.props.step === 1 && master.props.value === 35,
     'master slider is a 0-100 range showing the stored value (35%)')

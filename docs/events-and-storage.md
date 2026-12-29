@@ -80,7 +80,7 @@ Each event picks one sound from a **Radio.Button group** in the settings panel:
   once selected. Uploaded files are stored in IndexedDB (`dsh-sound-audio`), immune to the
   localStorage quota.
 
-### Settings panel (Settings → 声音通知 / Sound Notification)
+### Settings panel (Plugins → My plugins → Notification Sounds → Settings)
 
 The master switch, the master volume slider, and config export/import stay visible; a
 **主 Agent / 子代理** tab bar switches the panel between the eight main event rows and the
