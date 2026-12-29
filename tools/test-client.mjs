@@ -118,12 +118,12 @@ function makeClient(seededConfig, options) {
   const storage = new Map()
   storage.set('dsh-sound:config', JSON.stringify(seededConfig || {}))
   let timerSeq = 0
-  const bcInstances = new Map()
+  const bcInstances = options.bus || new Map()
   const fakeWindow = {
     __ModuleLoader__: { load: (entry) => { registered[entry.id] = entry } },
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
-      setItem: (k, v) => { storage.set(k, v) },
+      setItem: (k, v) => { if (options.blocked) throw Error('full'); storage.set(k, v) },
     },
     setTimeout: (fn, ms) => {
       const t = { id: ++timerSeq, fn, ms: typeof ms === 'number' ? ms : 0, cleared: false, fired: false }
@@ -136,6 +136,10 @@ function makeClient(seededConfig, options) {
         this.name = name
         if (!bcInstances.has(name)) bcInstances.set(name, [])
         bcInstances.get(name).push(this)
+      }
+      close() {
+        const list = bcInstances.get(this.name)
+        list.splice(list.indexOf(this), 1)
       }
       postMessage(data) {
         const list = bcInstances.get(this.name) || []
@@ -179,7 +183,8 @@ function makeClient(seededConfig, options) {
       constructor(url) { this.url = url }
       play() { audioPlays.push(this.url); return Promise.resolve() }
     },
-    FileReader: class {},
+    FileReader: options.reader || class {},
+    indexedDB: options.indexedDB,
   }
 
   const created = []
@@ -1152,6 +1157,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   env.exportsObj.apply(env.ctx)
   env.setRunning('s1', true)
   env.setRunning('s1', false)
+  env.fireTimersMs(500)
   ok(seen && seen.t === 'intent' && seen.key === 'status:s1', 'play intent broadcast to other tabs')
   ok(env.timers.some((t) => t.ms === 40), 'play deferred 40ms for the cross-tab tie-break')
   ok(env.timers.filter((t) => t.ms === 40).every((t) => t.cleared), 'the other tab\'s intent cancels the deferred play')
@@ -1332,7 +1338,7 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
     'sound.finished', 'sound.attention', 'sound.ding', 'sound.chime', 'sound.bell', 'sound.complete', 'sound.success', 'sound.none', 'sound.local',
     'event.queued', 'event.stopped', 'event.approval', 'event.question', 'event.planReview', 'event.goalBlocked', 'event.failure',
     'file.embeddedAudio', 'file.noneSelected', 'file.replace', 'file.choose', 'file.clickToPlay',
-    'status.configUnavailable', 'section.title', 'section.enabled', 'tab.mainAgent', 'tab.subagents', 'subagent.ignoreEvents',
+    'status.saveFailed', 'status.configUnavailable', 'section.title', 'section.enabled', 'tab.mainAgent', 'tab.subagents', 'subagent.ignoreEvents',
     'transfer.title', 'transfer.export', 'transfer.import', 'control.volume', 'control.masterVolume', 'control.play',
   ]
   ok(env.languages.get('pt-BR').label === 'Português (Brasil)', 'pt-BR language is registered')
@@ -1401,5 +1407,65 @@ for (const config of [undefined, { subagentCompletionSound: 'success' }, { subag
   ok(env.freqs.includes(FREQ.bell), 'turn/end failure works without the remote service')
 }
 
+{
+  const bus = new Map()
+  const a = makeEnv({}, {withBroadcast: true, bus})
+  const b = makeEnv({}, {withBroadcast: true, bus})
+  for (const env of [a,b]) env.exportsObj.apply(env.ctx)
+  a.bind('s1')
+  for (const seq of [1,2]) {
+    for (const env of [a,b]) env.setRunning('s1', true)
+    if (seq === 1) b.setRunning('s1', false)
+    a.appendTurnEnd('s1', seq, completed)
+    a.setRunning('s1', false)
+    if (seq === 2) b.setRunning('s1', false)
+    for (const env of [a,b]) { env.fireTimersMs(500); env.fireTimersMs(40) }
+  }
+  ok(a.freqs.filter(f => f === FREQ.chime).length === 2 && !b.freqs.length, 'two adjacent completions use the retained tab once each, in either order')
+  a.appendTurnEnd('s1', 3, failed)
+  ok(a.pendingTimersMs(40).length === 1, 'pending intent before disposal')
+  a.dispose()
+  a.fireTimers()
+  ok(!a.freqs.includes(FREQ.bell) && bus.get('dsh-sound').length === 1, 'disposal cancels pending playback and closes the channel')
+  b.dispose()
+}
+{
+  const transactions = []
+  const deleted = []
+  const options = { blocked: true, indexedDB: { open() {
+    const req = {result: {transaction() {
+      const tx = {objectStore: () => ({get() { const read = {}; queueMicrotask(() => read.onsuccess()); return read }, put() { transactions.push(tx) }, delete(id) { deleted.push(id) }})}
+      return tx
+    }}}
+    queueMicrotask(() => req.onsuccess())
+    return req
+  }} }
+  const env = makeEnv({completionSound: 'audio:original'}, options)
+  env.exportsObj.apply(env.ctx)
+  const config = () => JSON.parse(env.storage.get('dsh-sound:config'))
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const pick = async () => {
+    env.renderUI()
+    env.created.find(n => n.props.accept === 'audio/*').props.onChange({target:{files:[{name:'sample'}]}})
+    await tick()
+  }
+  await pick()
+  transactions.shift().oncomplete()
+  await tick()
+  env.renderUI()
+  ok(config().completionSound === 'audio:original' && !deleted.includes('original') && env.created.some(n => n.props.role === 'alert'), 'failed save preserves old audio and surfaces the failure')
+  options.blocked = false
+  await pick()
+  env.created.find(n => n.props.name === 'dsh-sound-completion' && n.props.value === 'none').props.onChange()
+  transactions.shift().oncomplete()
+  await tick()
+  env.renderUI()
+  ok(config().completionSound === 'none' && !deleted.includes('original') && !env.created.some(n => n.props.role === 'alert'), 'late upload cannot replace mute and successful retry clears the alert')
+  env.created.find(n => n.props.name === 'dsh-sound-completion' && n.props.value === 'local').props.onChange()
+  await pick()
+  transactions.shift().oncomplete()
+  await tick()
+  ok(config().completionSound.startsWith('audio:') && deleted.includes('original'), 'successful replacement retires the unreferenced file')
+}
 console.log(failures === 0 ? 'ALL CLIENT TESTS PASSED' : failures + ' FAILURES')
 process.exit(failures === 0 ? 0 : 1)

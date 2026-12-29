@@ -16,7 +16,7 @@
 https://github.com/iBobby-DSH-Plugins/dsh-sound.git
 ```
 
-在「插件 → 我的 → 事件提示音 → 设置」为任务完成选择声音，试听并调整音量。总音量同时影响两个通道和试听。
+在「插件 → 我的 → 事件提示音 → 设置」为任务完成选择声音，试听并调整音量。总音量同时影响两个通道和试听。保存失败时面板会提示。更换本地音频时，新配置保存成功后才会移除不再使用的旧音频。
 
 ![提示音通道、事件与音量](https://raw.githubusercontent.com/iBobby-DSH-Plugins/dsh-sound/main/docs/images/channels.webp)
 

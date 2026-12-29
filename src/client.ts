@@ -5,7 +5,7 @@ type VolumeField = Extract<keyof NotifySoundConfig, `${string}Volume`>
 type SoundConfig = NotifySoundConfig & { localFiles: Record<string, string> }
 type Stop = () => void
 type Snapshot<T> = { getSnapshot(): T; subscribe(fn: Stop): Stop }
-type ConfigSnapshot = { status: string; value: SoundConfig }
+type ConfigSnapshot = { status: string; value: SoundConfig; failed?: boolean }
 type ConfigStore = ReturnType<typeof createConfigStore>
 type Translator = (key: string) => string
 interface SoundEvent {
@@ -507,17 +507,50 @@ function readLocal() {
 }
 
 function createConfigStore() {
-  var snapshot = { status: 'ready', value: sanitize(readLocal()) }
-  var listeners: Stop[] = []
-  function commit(next: SoundConfig) {
-    snapshot = { status: 'ready', value: next }
+  let snapshot: ConfigSnapshot = { status: 'ready', value: sanitize(readLocal()) }
+  const listeners: Stop[] = []
+  const uploads = new Map<SoundField, symbol>()
+  function publish(value: SoundConfig, failed: boolean) {
+    snapshot = { status: 'ready', value, failed }
+    for (const notify of listeners.slice()) notify()
+  }
+  function commit(next: SoundConfig, replacingFile = false) {
     try {
       window.localStorage.setItem(LOCAL_KEY, JSON.stringify(next))
-    } catch (err) {
-      /* 隐私模式等：仅内存生效 */
+    } catch {
+      publish(replacingFile ? snapshot.value : next, true)
+      return false
     }
-    var list = listeners.slice()
-    for (var i = 0; i < list.length; i++) list[i]()
+    publish(next, false)
+    return true
+  }
+  async function upload(field: SoundField, stashKey: string, file: File) {
+    const token = Symbol()
+    uploads.set(field, token)
+    try {
+      const value = await storeUploaded(file).catch(() => '')
+      if (uploads.get(field) !== token) {
+        if (value.startsWith('audio:')) await removeAudio(value.slice(6))
+        return
+      }
+      const current = snapshot.value
+      if (!value) { publish(current, true); return }
+      const next = sanitize({ ...current, [field]: value, localFiles: { ...current.localFiles, [stashKey]: value } })
+      if (!commit(next, true)) {
+        if (value.startsWith('audio:')) await removeAudio(value.slice(6))
+        return
+      }
+      // Only a durable replacement may retire an older, unshared file.
+      const retained: AudioRef[] = []
+      collectAudioRefs(next, retained)
+      for (const old of new Set([current[field], current.localFiles[stashKey]])) {
+        if (old?.startsWith('audio:') && !retained.some(ref => ref.id === old.slice(6)))
+          void removeAudio(old.slice(6))
+      }
+      return value
+    } finally {
+      if (uploads.get(field) === token) uploads.delete(field)
+    }
   }
   return {
     getSnapshot: function () {
@@ -535,11 +568,15 @@ function createConfigStore() {
       next[field] = value
       return this.patch(next)
     },
+    upload,
+    cancelUploads: () => uploads.clear(),
     patch: function (partial: Record<string, unknown>) {
+      for (const field of uploads.keys()) if (Object.hasOwn(partial, field)) uploads.delete(field)
       commit(sanitize(Object.assign({}, snapshot.value, partial)))
       return Promise.resolve()
     },
     replace: function (next: unknown) {
+      uploads.clear()
       commit(sanitize(next))
     },
   }
@@ -1007,45 +1044,63 @@ var playCount = 0
 var crossTab: BroadcastChannel | null = null
 var peerSeen = false // 只有确认存在另一标签时才做 40ms 握手
 var crossTabPending = new Map<string, { nonce: number; timer: number }>() // sourceKey -> { nonce, timer }
-try {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.BroadcastChannel === 'function'
-  ) {
-    crossTab = new window.BroadcastChannel('dsh-sound')
-    crossTab.onmessage = function (ev) {
-      var msg = ev && ev.data
-      if (!msg || typeof msg !== 'object') return
-      if (msg.t === 'hello') {
-        peerSeen = true
-        try {
-          crossTab!.postMessage({ t: 'hello-ack' })
-        } catch (err) {
-          /* 频道已关 */
+function connectTabs(onClassified: (sid: string) => void) {
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.BroadcastChannel === 'function'
+    ) {
+      crossTab = new window.BroadcastChannel('dsh-sound')
+      crossTab.onmessage = function (ev) {
+        var msg = ev && ev.data
+        if (!msg || typeof msg !== 'object') return
+        if (msg.t === 'hello') {
+          peerSeen = true
+          try {
+            crossTab!.postMessage({ t: 'hello-ack' })
+          } catch (err) {
+            /* 频道已关 */
+          }
+          return
         }
-        return
-      }
-      if (msg.t === 'hello-ack') {
+        if (msg.t === 'hello-ack') {
+          peerSeen = true
+          return
+        }
+        if (msg.t === 'classified' && typeof msg.sid === 'string') {
+          onClassified(msg.sid)
+          return
+        }
+        if (msg.t !== 'intent' || typeof msg.key !== 'string') return
         peerSeen = true
-        return
+        var mine = crossTabPending.get(msg.key)
+        // nonce 较大的一方让位：两个标签同时收到对方意图时，恰有一个播放
+        if (mine && mine.nonce > msg.nonce) {
+          cancelSchedule(mine.timer)
+          crossTabPending.delete(msg.key)
+        }
       }
-      if (msg.t !== 'intent' || typeof msg.key !== 'string') return
-      peerSeen = true
-      var mine = crossTabPending.get(msg.key)
-      // nonce 较大的一方让位：两个标签同时收到对方意图时，恰有一个播放
-      if (mine && mine.nonce > msg.nonce) {
-        cancelSchedule(mine.timer)
-        crossTabPending.delete(msg.key)
+      try {
+        crossTab!.postMessage({ t: 'hello' })
+      } catch (err) {
+        /* 频道已关 */
       }
     }
-    try {
-      crossTab!.postMessage({ t: 'hello' })
-    } catch (err) {
-      /* 频道已关 */
-    }
+  } catch (err) {
+    crossTab = null
   }
-} catch (err) {
-  crossTab = null
+
+  return () => {
+    for (const pending of crossTabPending.values()) cancelSchedule(pending.timer)
+    crossTabPending.clear()
+    if (crossTab) {
+      crossTab.onmessage = null
+      crossTab.close()
+      crossTab = null
+    }
+    peerSeen = false
+    lastPlayed.clear()
+  }
 }
 
 function pruneLastPlayed() {
@@ -1171,6 +1226,7 @@ function playWithCrossTabDedupe(
     playSound(key, sourceKey, cfg, vol)
     return
   }
+  if (crossTabPending.has(sourceKey)) return
   var nonce = Math.random()
   var timer = schedule(function () {
     crossTabPending.delete(sourceKey)
@@ -1248,6 +1304,19 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
   var prevRunning = new Map<string, boolean>() // 列表行 running 基线
   var prevGoalPhase = new Map<string, string | undefined>()
   var classified = new Set<string>() // 本次回合结束已由 turn/end 判定（抑制 running 兜底）
+  // A retained tab sees the actual turn reason. Suppress the list-only
+  // fallback in other tabs even if their running=false arrived first.
+  const peerClassified = new Set<string>()
+  const disconnect = connectTabs(sid => {
+    if (prevRunning.get(sid)) peerClassified.add(sid)
+    clearSettle(sid)
+    const key = 'status:' + sid
+    const pending = crossTabPending.get(key)
+    if (pending) {
+      cancelSchedule(pending.timer)
+      crossTabPending.delete(key)
+    }
+  })
   var statusSeeded = false
   var listSeeded = false
   var statusSource: Snapshot<PendingMap> | null = null // uiSession.pendingInteractions，由可选注入填充
@@ -1364,6 +1433,7 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
     reason: EndReason | undefined,
   ) {
     classified.add(sid)
+    try { crossTab?.postMessage({ t: 'classified', sid }) } catch { /* local playback still works */ }
     clearSettle(sid)
     var kind = turnEndSoundKind(reason)
     if (!kind) return
@@ -1375,8 +1445,9 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
 
   function onRunningEnded(cfg: SoundConfig | undefined, sid: string) {
     // 已由 turn/end 判定过：不重复
-    if (classified.delete(sid)) return
-    if (bindingOf(sid)) {
+    const peerEnded = peerClassified.delete(sid)
+    if (classified.delete(sid) || peerEnded) return
+    if (bindingOf(sid) || peerSeen) {
       // 保留会话能拿到真实原因：稍等一拍，避免把用户停止误判成完成
       clearSettle(sid)
       settleTimers.set(
@@ -1534,7 +1605,11 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
       var running = row.running === true
       if (listSeeded && wasRunning === true && !running)
         onRunningEnded(cfg, sid)
-      if (running) classified.delete(sid)
+      if (running && !wasRunning) {
+        classified.delete(sid)
+        peerClassified.delete(sid)
+        clearSettle(sid)
+      }
       prevRunning.set(sid, running)
       if (!cfg) continue
       var goal = row.projectionValues && row.projectionValues.goal
@@ -1546,7 +1621,12 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
       prevGoalPhase.set(sid, phase)
     }
     prevRunning.forEach(function (value, sid) {
-      if (ids.indexOf(sid) < 0) prevRunning.delete(sid)
+      if (ids.indexOf(sid) < 0) {
+        prevRunning.delete(sid)
+        peerClassified.delete(sid)
+        classified.delete(sid)
+        clearSettle(sid)
+      }
     })
     prevGoalPhase.forEach(function (value, sid) {
       if (ids.indexOf(sid) < 0) prevGoalPhase.delete(sid)
@@ -1610,6 +1690,8 @@ function startDetection(ctx: ClientContext, store: ConfigStore) {
 
   return function () {
     disposed = true
+    disconnect()
+    store.cancelUploads()
     statusSource = null
     settleTimers.forEach(function (timer) {
       cancelSchedule(timer)
@@ -1693,6 +1775,7 @@ var DICTS = {
     'file.replace': '更换',
     'file.choose': '选择',
     'file.clickToPlay': '点击播放',
+    'status.saveFailed': '无法保存声音设置，请检查浏览器存储后重试。',
     'status.configUnavailable': '声音通知配置暂不可用。',
     'section.title': '事件提示音',
     'section.enabled': '启用事件提示音',
@@ -1728,6 +1811,7 @@ var DICTS = {
     'file.replace': 'Replace',
     'file.choose': 'Choose',
     'file.clickToPlay': 'Click to play',
+    'status.saveFailed': 'Could not save sound settings. Check browser storage and retry.',
     'status.configUnavailable': 'Sound notification settings are unavailable.',
     'section.title': 'Notification Sounds',
     'section.enabled': 'Enable notification sounds',
@@ -1763,6 +1847,7 @@ var DICTS = {
     'file.replace': 'Substituir',
     'file.choose': 'Escolher',
     'file.clickToPlay': 'Clique para reproduzir',
+    'status.saveFailed': 'Falha ao salvar sons. Verifique o armazenamento do navegador.',
     'status.configUnavailable':
       'As configurações de notificações sonoras não estão disponíveis.',
     'section.title': 'Som de notificação',
@@ -1799,6 +1884,7 @@ var DICTS = {
     'file.replace': 'Reemplazar',
     'file.choose': 'Elegir',
     'file.clickToPlay': 'Haz clic para reproducir',
+    'status.saveFailed': 'No se guardaron los sonidos. Comprueba el almacenamiento del navegador.',
     'status.configUnavailable':
       'La configuración de notificaciones sonoras no está disponible.',
     'section.title': 'Sonido de notificación',
@@ -2228,28 +2314,9 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
       var isSubagent = source === 'subagent'
       var field = soundFieldFor(kind, isSubagent)
       var stashKey = subagentKeyFor(kind, isSubagent)
-      storeUploaded(file).then(function (value) {
-        if (!value) return
-        var c0 = configOf(store.getSnapshot())
-        var prev = c0 && c0[field]
-        var stashed = c0 && c0.localFiles && c0.localFiles[stashKey]
-        if (prev && prev.indexOf('audio:') === 0 && prev !== value)
-          removeAudio(prev.slice(6))
-        else if (
-          stashed &&
-          stashed.indexOf('audio:') === 0 &&
-          stashed !== value &&
-          stashed !== prev
-        ) {
-          removeAudio(stashed.slice(6))
-        }
-        var files = Object.assign({}, (c0 && c0.localFiles) || {})
-        files[stashKey] = value
-        var picked: Partial<SoundConfig> = { localFiles: files }
-        picked[field] = value
-        store.patch(picked)
-        var c = configOf(store.getSnapshot())
-        if (c) playImmediate(value, c, volFor(c, kind, isSubagent))
+      void store.upload(field, stashKey, file).then(value => {
+        const current = store.getSnapshot().value
+        if (value && current[field] === value) playImmediate(value, current, volFor(current, kind, isSubagent))
       })
     }
 
@@ -2309,6 +2376,7 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
     return React.createElement(
       'div',
       { className: 'dns-notify-page' },
+      settingsSnap.failed && React.createElement('div', { role: 'alert' }, t('status.saveFailed')),
       React.createElement(
         'div',
         { className: 'dns-notify-row' },
@@ -2441,13 +2509,6 @@ function makeSection(store: ConfigStore, locale: Locale, t: Translator) {
 var inject = ['slots', 'sessions', 'locale']
 
 function apply(ctx: ClientContext) {
-  if (crossTab) {
-    try {
-      crossTab!.postMessage({ t: 'hello' })
-    } catch (err) {
-      /* 频道已关 */
-    }
-  }
   ctx.effect(function () {
     var locales = ctx.locale.getLocale().locales
     var hasLocale = function (id: string) {

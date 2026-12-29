@@ -16,7 +16,7 @@ In DSH Desktop, open Plugins → Add plugin → Git repository and paste this UR
 https://github.com/iBobby-DSH-Plugins/dsh-sound.git
 ```
 
-Choose and preview a completion sound in Plugins → My plugins → Notification Sounds → Settings. Master volume affects both channels and previews.
+Choose and preview a completion sound in Plugins → My plugins → Notification Sounds → Settings. Master volume affects both channels and previews. The panel reports save failures. Replacing an upload removes the old audio only after the new selection is saved and no other setting uses it.
 
 ![Sound channels, events and volume](https://raw.githubusercontent.com/iBobby-DSH-Plugins/dsh-sound/main/docs/images/channels.webp)
 

@@ -41,8 +41,7 @@ Each event type has its **own sound and its own volume** (0–100%):
   only `running`, so it is treated as completed. DSH 0.3.0-rc.2 exposes no global session event stream.
 - `session/jobs` frames no longer exist: one-shot subagent tasks now reach the subagent
   channel through their child session's `running` / `turn/end`.
-- **Multiple tabs**: the same event rings only once (BroadcastChannel tie-break). A single
-  tab plays immediately, with no 40 ms handshake.
+- **Multiple tabs** coordinate through BroadcastChannel. With a peer present, a list-only tab waits up to 500 ms for a retained tab to classify the turn. Matching requests use a 40 ms tie-break. Disabling the plugin cancels pending playback. A single tab needs no tie-break.
 
 ### Master volume
 
